@@ -58,6 +58,43 @@ pkg"test KiteViewers"
 
 This package should work on Linux, Windows and Mac. If you find a bug, please file an issue.
 
+## Installation from git (for package developers)
+
+First, fork this repository using the "Fork" button on the top of the website. Then, clone
+your fork, e.g.:
+
+```bash
+git clone https://github.com/USERNAME/KiteViewers.jl
+```
+
+where you have to replace USERNAME with your github user name.
+Then, run the installation script:
+
+```bash
+cd KiteViewers.jl
+bin/install -i
+```
+
+It lets you install or select a supported Julia version and add the alias `jl` for `bin/run_julia`.
+Without the option `-i`, the script asks nothing and uses the active Julia version. It installs the
+tested package versions; one manifest is used for the package, the tests, the examples and the docs.
+The optimized build of Julia 1.14, the juliaup channel `1.14+opt`, is supported, too.
+
+To launch Julia, type:
+
+```bash
+./bin/run_julia
+```
+
+If you did not let the install script add the alias, add this line to your `.bashrc` file for more
+comfort:
+
+```bash
+alias jl='./bin/run_julia'
+```
+
+Then you can launch Julia, using the `run_julia` script just by typing `jl`.
+
 ## Examples
 
 ```julia

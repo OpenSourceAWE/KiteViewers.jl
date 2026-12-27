@@ -74,6 +74,8 @@ bin/install -i
 It lets you install or select a supported Julia version and add the alias `jl` for `bin/run_julia`.
 Without the option `-i`, the script asks nothing and uses the active Julia version. It installs the
 tested package versions; one manifest is used for the package, the tests, the examples and the docs.
+The optimized build of Julia 1.14, the juliaup channel `1.14+opt`, is supported, too.
+
 To launch Julia, type:
 
 ```bash
