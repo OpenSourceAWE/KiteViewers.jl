@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## KiteViewers v0.7.1 - 2026-12-27
 ### Changed
 - KiteUtils 0.14 is allowed next to 0.13.
 
@@ -139,6 +139,9 @@
 ### Changed
 - now v_wind_200m and v_wind_kite are displayed as default
 - update_system has now the optional parameter wind=[:v_wind_gnd, :v_wind_200m, :v_wind_kite]
+- the orientation of the one point kite is now converted by default
+- rename `reelout.jl` to `reelout_4p.jl`
+- improve installation instructions
 ### Added
 - add function `install_examples()`
 - add example `reelout_1p.jl`
@@ -180,13 +183,6 @@
 ### Changed
 - upgrade to GLMakie 0.10
 - improve example reelout.jl
-
-## Unreleased
-### Changed
-- the orientation of the one point kite is now converted by default
-- add example `reelout_1p.jl`
-- rename `reelout.jl` to `reelout_4p.jl`
-- improve installation instructions
 
 ## KiteViewers v0.4.13 - 2024-07-08
 ### Changed
