@@ -18,8 +18,8 @@ sufficient.
 
 ## Installation
 
-Download and install [Julia 1.12 or 1.13](https://ufechner7.github.io/2026/10/24/installing-julia-1.13-and-vscode.html)
-or later, if you haven't already. 
+Download and install [Julia 1.13](https://ufechner7.github.io/2026/10/24/installing-julia-1.13-and-vscode.html)
+or 1.14 (experimental), if you haven't already. 
 
 If you don't have a project yet, create one with:
 

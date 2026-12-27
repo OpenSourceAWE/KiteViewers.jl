@@ -38,7 +38,7 @@ if ! command -v julia &> /dev/null; then
     echo "Error: julia is not installed. Please install juliaup first."
     case "$(uname -s)" in
         Linux|Darwin)
-            echo "  curl -fsSL https://install.julialang.org | sh -s -- --default-channel 1.12"
+            echo "  curl -fsSL https://install.julialang.org | sh -s -- --default-channel 1.13"
             ;;
         MINGW*|MSYS*|CYGWIN*)
             echo "  winget install --name Julia --id 9NJNWW8PVKMN -e -s msstore"
@@ -74,35 +74,48 @@ if [[ $assume_yes == false ]]; then
         echo "Run 'bin/install -y' to install with the julia already on PATH."
         exit 1
     fi
-    if juliaup status 2>/dev/null | grep '^\s*\*' | grep -q '1\.13'; then
+    # The Julia version that "julia" starts here, whatever its juliaup channel is called
+    _active_julia=$(julia --startup-file=no -e 'print(VERSION.major, ".", VERSION.minor)' 2>/dev/null) ||
+        _active_julia=""
+    if [[ $_active_julia == "1.14" ]]; then
         _default_choice=2
-        _default_julia="1.13"
     else
         _default_choice=1
-        _default_julia="1.12"
     fi
     echo "Which Julia version do you want to use?"
-    echo "  1) Julia 1.12"
-    echo "  2) Julia 1.13"
+    echo "  1) Julia 1.13"
+    echo "  2) Julia 1.14 (experimental)"
     read -rp "Enter 1 or 2 [default: ${_default_choice}]: " _julia_choice
-    case "${_julia_choice}" in
+    case "${_julia_choice:-$_default_choice}" in
         1)
-            _desired_julia="1.12"
-            ;;
-        2)
             _desired_julia="1.13"
             ;;
-        "")
-            _desired_julia="${_default_julia}"
+        2)
+            _desired_julia="1.14"
             ;;
         *)
             echo "Invalid choice: '${_julia_choice}'. Please enter 1 or 2."
             exit 1
             ;;
     esac
-    echo "Installing Julia ${_desired_julia}..."
-    juliaup add "${_desired_julia}"
-    JULIA=(julia "+${_desired_julia}")
+    # Use the active Julia if it has this version, else an installed channel, which can be
+    # an optimized build such as 1.14+opt; add the channel only if there is none
+    if [[ $_active_julia != "$_desired_julia" ]]; then
+        _channel=""
+        for _c in "$_desired_julia" "$_desired_julia+opt"; do
+            if [[ $(julia "+$_c" --startup-file=no \
+                    -e 'print(VERSION.major, ".", VERSION.minor)' 2>/dev/null) == "$_desired_julia" ]]; then
+                _channel=$_c
+                break
+            fi
+        done
+        if [[ -z $_channel ]]; then
+            echo "Installing Julia ${_desired_julia}..."
+            juliaup add "${_desired_julia}"
+            _channel=$_desired_julia
+        fi
+        JULIA=(julia "+${_channel}")
+    fi
     echo
 fi
 
@@ -159,10 +172,10 @@ if test -f "$SOFILE"; then
     rm -f "$SOFILE"
 fi
 
-# Only accept Julia 1.12 and 1.13
-if [[ $julia_major != "1.12" ]] && [[ $julia_major != "1.13" ]]; then
-    echo "Error: Julia $julia_major is not supported. Only Julia 1.12 and 1.13 are supported."
-    echo "Install it with 'juliaup add 1.12' and pick it from the menu of bin/install."
+# Only accept Julia 1.13 and 1.14
+if [[ $julia_major != "1.13" ]] && [[ $julia_major != "1.14" ]]; then
+    echo "Error: Julia $julia_major is not supported. Only Julia 1.13 and 1.14 are supported."
+    echo "Install it with 'juliaup add 1.13' and pick it from the menu of bin/install."
     exit 1
 fi
 
