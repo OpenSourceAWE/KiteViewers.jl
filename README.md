@@ -68,20 +68,20 @@ Then, run the installation script:
 
 ```bash
 cd KiteViewers.jl
-cd bin
-./install
-cd ..
+bin/install -i
 ```
 
-The install script creates a version of `Manifest.toml` that works both with the normal project 
-and with the test environment, needed to run the examples.
+It lets you install or select a supported Julia version and add the alias `jl` for `bin/run_julia`.
+Without the option `-i`, the script asks nothing and uses the active Julia version. It installs the
+tested package versions; one manifest is used for the package, the tests, the examples and the docs.
 To launch Julia, type:
 
 ```bash
 ./bin/run_julia
 ```
 
-For more comfort, add this line to your `.bashrc` file:
+If you did not let the install script add the alias, add this line to your `.bashrc` file for more
+comfort:
 
 ```bash
 alias jl='./bin/run_julia'

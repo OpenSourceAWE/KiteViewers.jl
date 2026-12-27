@@ -3,15 +3,18 @@
 ## KiteViewers v0.7.1 - 2026-12-27
 ### Added
 - experimental support for Julia 1.14 (compat bounds, `Manifest-v1.14.toml.default`, `bin/install`,
-  `bin/release` and a CI job that may fail without failing the workflow). `bin/install` also finds
-  a version that is only installed as juliaup channel `<version>+opt`, e.g. `1.14+opt`, or is active
-  under another name, e.g. `release`
+  `bin/release` and a CI job that may fail without failing the workflow)
 - `bin/update_default_manifests` updates the packages under each supported Julia version, runs the
   tests, and commits the new default manifests if they pass. It replaces
   `examples/update_manifest.jl`, which did not work any more
 
 ### Changed
 - KiteUtils 0.14 is allowed next to 0.13.
+- `bin/install` without parameters asks nothing and uses the active Julia version. The new option
+  `-i` lets you install or select a Julia version, also from juliaup channels like `1.14+opt` or
+  `release`, add the alias `jl`, install Revise, precompile the tests and the docs, and run the
+  tests. Changed manifests are backed up (`*.bak`), and steps that fail stop the script. The option
+  `--update` was removed; use `bin/update_default_manifests`
 
 ### Removed
 - support for Julia 1.12 (compat bounds, default manifest, `bin/install` and `bin/release`); Julia
