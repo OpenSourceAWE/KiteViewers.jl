@@ -18,9 +18,9 @@ Make this checkout ready to use with the tested package versions:
   - check that the active Julia version is supported, i.e. that a
     Manifest-v<version>.toml.default exists for it; an optimized build such as
     1.14+opt uses the manifest of its version, 1.14
-  - add the General registry if no registry exists (e.g. in a new, empty Julia
-    depot), otherwise update the registries, so that recently registered package
-    versions in the default manifest can be found
+  - add the General registry if it is missing (e.g. in a new, empty Julia depot),
+    otherwise update it, so that recently registered package versions in the
+    default manifest can be found; other installed registries are left alone
   - back up manifests that are no longer needed (*.bak): a plain Manifest.toml,
     manifests of unsupported Julia versions, a locally changed
     Manifest-v<version>.toml and the manifests in examples/, test/ and docs/,
@@ -285,11 +285,15 @@ if [[ "$(uname -s)" == "Linux" ]]; then
     unset _PRELOADS _BUNDLED _fc _artifacts
 fi
 
-# Pkg.resolve() does not add a registry on its own and fails in a new, empty depot
-echo "Updating the package registry..."
+# Pkg.resolve() does not add a registry on its own and fails in a new, empty depot.
+# Only the General registry is updated: other installed registries (e.g. private ones)
+# may not be reachable and are not needed.
+echo "Updating the General registry..."
 julia --startup-file=no -e 'using Pkg
-    isempty(Pkg.Registry.reachable_registries()) ? Pkg.Registry.add("General") :
-        Pkg.Registry.update()'
+    any(r -> r.name == "General", Pkg.Registry.reachable_registries()) ?
+        Pkg.Registry.update("General") : Pkg.Registry.add("General")'
+# Keeps Pkg from updating all registries itself; needed in each new Julia process
+no_registry_update='Pkg.UPDATED_REGISTRY_THIS_SESSION[] = true'
 
 manifest="Manifest-v$version.toml"
 # examples, test and docs are part of the workspace and use the manifest of the main
@@ -339,15 +343,16 @@ done
 # Resolve, instantiate and precompile the environment in the given folder
 install_env() {
     echo "Instantiating and precompiling the environment in $1 ..."
-    julia --startup-file=no --project="$1" -e \
-        'using Pkg; Pkg.resolve(); Pkg.instantiate(); Pkg.precompile(; strict=true)'
+    julia --startup-file=no --project="$1" -e "using Pkg; $no_registry_update
+        Pkg.resolve(); Pkg.instantiate(); Pkg.precompile(; strict=true)"
 }
 
 install_env .
 install_env examples
 if $install_revise; then
     echo "Adding Revise to the global environment ..."
-    julia --startup-file=no -e 'using Pkg; Pkg.activate(); Pkg.add("Revise")'
+    julia --startup-file=no -e "using Pkg; $no_registry_update
+        Pkg.activate(); Pkg.add(\"Revise\")"
 fi
 if $precompile_tests; then
     install_env test
@@ -356,7 +361,8 @@ if $precompile_docs; then
     install_env docs
 fi
 if $run_tests; then
-    julia --startup-file=no --project -e 'using Pkg; Pkg.test()'
+    julia --startup-file=no --project -e "using Pkg; $no_registry_update
+        Pkg.test()"
 fi
 
 echo "Installation for Julia $version finished."
