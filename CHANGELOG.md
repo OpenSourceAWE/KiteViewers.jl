@@ -1,5 +1,11 @@
 # Changelog
 
+## KiteViewers v0.7.2 - 2026-12-28
+### Changed
+- KiteUtils 0.15 is allowed next to 0.13 and 0.14. The viewer shows the heading and the course of the state it is
+  given: with a state that follows the convention of KiteUtils 0.15 they are positive to the right, seen from the
+  ground station.
+
 ## KiteViewers v0.7.1 - 2026-12-27
 ### Added
 - experimental support for Julia 1.14 (compat bounds, `Manifest-v1.14.toml.default`, `bin/install`,
