@@ -1,5 +1,5 @@
 /Manifest.toml
-/Manifest.toml.bak
+*.bak
 video/video*.png
 .vscode/settings.json
 LocalPreferences.toml

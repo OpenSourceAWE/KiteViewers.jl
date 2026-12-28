@@ -1,134 +1,261 @@
-#!/bin/bash -eu
+#!/bin/bash
 # SPDX-FileCopyrightText: 2025 Uwe Fechner
 # SPDX-License-Identifier: MIT
 
-if [[ $(basename $(pwd)) == "bin" ]]; then
-    cd ..
-fi
+set -eu
 
-print_usage() {
+start_dir=$(pwd -P)
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+
+# Free disk space in the Julia depot that bin/install -i requires, in GB
+MIN_FREE_GB=5
+
+usage() {
     cat <<'USAGE'
-Usage: bin/install [-y] [-u] [-h]
+Usage: bin/install [-y] [-i] [-h]
 
-Install the Julia environments of this repository: the tracked
-Manifest-v<major>.toml.default is copied over Manifest-v<major>.toml, and the main,
-examples and docs projects are instantiated and precompiled from it. Nothing else -
-no test suite, no system image, and nothing outside the repository.
+Make this checkout ready to use with the tested package versions:
+  - check that the active Julia version is supported, i.e. that a
+    Manifest-v<version>.toml.default exists for it; an optimized build such as
+    1.14+opt uses the manifest of its version, 1.14
+  - add the General registry if it is missing (e.g. in a new, empty Julia depot),
+    otherwise update it, so that recently registered package versions in the
+    default manifest can be found; other installed registries are left alone
+  - back up manifests that are no longer needed (*.bak): a plain Manifest.toml,
+    manifests of unsupported Julia versions, a locally changed
+    Manifest-v<version>.toml and the manifests in examples/, test/ and docs/,
+    which are not used because these folders belong to the workspace of the
+    main project
+  - copy Manifest-v<version>.toml.default to Manifest-v<version>.toml; if this
+    changes the manifest, delete the system image of the current branch,
+    bin/kps-image-<version>-<branch>.so, because it was built with other package
+    versions
+  - copy each other *.default file, e.g. .JETLSConfig.toml.default, to its name
+    without .default if that file does not exist yet
+  - resolve, instantiate and precompile the package and the examples. On Linux, this
+    is done with the OpenSSL and fontconfig libraries of the Julia artifacts, because
+    those of older distributions, e.g. Ubuntu 22.04, are not compatible
 
-  -y, --yes     no terminal: skip the Julia version menu and use the julia on PATH
-  -u, --update  update the live manifests instead of installing the tracked ones,
-                leaving the .default files untouched
-  -h, --help    print this message
+Without parameters nothing is asked and nothing outside the repository is changed,
+except that packages and precompiled files are added to the Julia depot.
+To update all packages to their latest versions use bin/update_default_manifests.
+
+  -y, --yes       same as without parameters: never prompt (for automation)
+  -i              interactive installation for end users: install or select a
+                  Julia version, add the alias jl for bin/run_julia, install
+                  Revise in the global environment if it is missing, optionally
+                  precompile the test and docs environments and run the tests
+  -h, --help      show this message
 USAGE
 }
 
-assume_yes=false
-update_manifests=false
-while [[ $# -gt 0 ]]; do
+interactive=false
+while [ $# -gt 0 ]; do
     case "$1" in
-        -y|--yes)    assume_yes=true ;;
-        -u|--update) update_manifests=true ;;
-        -h|--help)   print_usage; exit 0 ;;
-        *)           echo "Error: unknown option '$1'."; print_usage; exit 1 ;;
+        -y|--yes) ;;
+        -i) interactive=true ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "bin/install: unknown option $1" >&2; usage >&2; exit 1 ;;
     esac
     shift
 done
 
-if ! command -v julia &> /dev/null; then
-    echo "Error: julia is not installed. Please install juliaup first."
-    case "$(uname -s)" in
-        Linux|Darwin)
-            echo "  curl -fsSL https://install.julialang.org | sh -s -- --default-channel 1.13"
-            ;;
-        MINGW*|MSYS*|CYGWIN*)
-            echo "  winget install --name Julia --id 9NJNWW8PVKMN -e -s msstore"
-            ;;
-        *)
-            echo "  See https://github.com/JuliaLang/juliaup for installation instructions."
-            ;;
-    esac
+export JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
+
+# The supported Julia versions are the ones with a tracked default manifest
+supported=()
+for default in Manifest-v*.toml.default; do
+    [ -f "$default" ] || continue
+    version=${default#Manifest-v}
+    supported+=("${version%.toml.default}")
+done
+if [ ${#supported[@]} -eq 0 ]; then
+    echo "bin/install: no Manifest-v<version>.toml.default in this repository." >&2
     exit 1
 fi
 
-# Check available disk space in home directory (require at least 5 GB)
-_required_kb=$((5 * 1024 * 1024))
-_available_kb=$(df -k "$HOME" | awk 'NR==2 {print $4}')
-if [[ -z "${_available_kb:-}" ]]; then
-    echo "Error: Could not determine free disk space for $HOME."
-    exit 1
-fi
-if (( _available_kb < _required_kb )); then
-    _available_gb=$(awk -v kb="$_available_kb" 'BEGIN {printf "%.2f", kb/1024/1024}')
-    echo "Error: Not enough free disk space in $HOME."
-    echo "At least 5.00 GB required, found ${_available_gb} GB."
-    exit 1
-fi
-unset _required_kb _available_kb _available_gb
+is_supported() {
+    local v
+    for v in "${supported[@]}"; do
+        [ "$v" = "$1" ] && return 0
+    done
+    return 1
+}
 
-# Ask which Julia version to use. It is addressed as `julia +<channel>`, so the
-# machine's default channel stays where the user put it.
-JULIA=(julia)
-if [[ $assume_yes == false ]]; then
-    if ! command -v juliaup &> /dev/null; then
-        echo "Error: juliaup is not installed, so the Julia version cannot be chosen."
-        echo "Run 'bin/install -y' to install with the julia already on PATH."
-        exit 1
-    fi
-    # The Julia version that "julia" starts here, whatever its juliaup channel is called
-    _active_julia=$(julia --startup-file=no -e 'print(VERSION.major, ".", VERSION.minor)' 2>/dev/null) ||
-        _active_julia=""
-    if [[ $_active_julia == "1.14" ]]; then
-        _default_choice=2
-    else
-        _default_choice=1
-    fi
-    echo "Which Julia version do you want to use?"
-    echo "  1) Julia 1.13"
-    echo "  2) Julia 1.14 (experimental)"
-    read -rp "Enter 1 or 2 [default: ${_default_choice}]: " _julia_choice
-    case "${_julia_choice:-$_default_choice}" in
-        1)
-            _desired_julia="1.13"
-            ;;
-        2)
-            _desired_julia="1.14"
-            ;;
-        *)
-            echo "Invalid choice: '${_julia_choice}'. Please enter 1 or 2."
-            exit 1
-            ;;
-    esac
-    # Use the active Julia if it has this version, else an installed channel, which can be
-    # an optimized build such as 1.14+opt; add the channel only if there is none
-    if [[ $_active_julia != "$_desired_julia" ]]; then
-        _channel=""
-        for _c in "$_desired_julia" "$_desired_julia+opt"; do
-            if [[ $(julia "+$_c" --startup-file=no \
-                    -e 'print(VERSION.major, ".", VERSION.minor)' 2>/dev/null) == "$_desired_julia" ]]; then
-                _channel=$_c
-                break
+# Print major.minor of the Julia that "julia" starts here, or nothing if there is none
+active_julia() {
+    julia --startup-file=no -e 'print(VERSION.major, ".", VERSION.minor)' 2>/dev/null || true
+}
+
+# The same as a juliaup channel, i.e. with +opt for an optimized build such as 1.14+opt
+active_channel() {
+    julia --startup-file=no -e 'print(VERSION.major, ".", VERSION.minor,
+        endswith(dirname(Sys.BINDIR), ".opt") ? "+opt" : "")' 2>/dev/null || true
+}
+
+# Let the user pick one option with an arrow-key menu from REPL.TerminalMenus.
+# Arguments: the preselected option, the prompt, the options. Prints the chosen
+# option; fails if the user cancels with q or Ctrl-C. The menu is drawn on stderr,
+# so that the choice can be captured with $(...). Without a working Julia, e.g.
+# juliaup without any installed version, it falls back to a plain prompt.
+menu() {
+    local default=$1 prompt=$2 reply option
+    shift 2
+    if [ -z "$(active_julia)" ]; then
+        read -r -p "$prompt ($*) [$default] " reply
+        reply=${reply:-$default}
+        # Accept a prefix of an option, e.g. y for yes
+        for option in "$@"; do
+            if [[ $option == "$reply"* ]]; then
+                printf '%s' "$option"
+                return 0
             fi
         done
-        if [[ -z $_channel ]]; then
-            echo "Installing Julia ${_desired_julia}..."
-            juliaup add "${_desired_julia}"
-            _channel=$_desired_julia
-        fi
-        JULIA=(julia "+${_channel}")
+        return 1
     fi
-    echo
+    julia --startup-file=no -e '
+        using REPL.TerminalMenus
+        default, prompt, options = ARGS[1], ARGS[2], ARGS[3:end]
+        term = TerminalMenus.default_terminal(; out=stderr)
+        cursor = something(findfirst(==(default), options), 1)
+        choice = request(term, prompt, RadioMenu(options; pagesize=length(options)); cursor)
+        choice == -1 && exit(1)
+        print(options[choice])' "$default" "$prompt" "$@"
+}
+
+# Ask a yes/no question; the first argument is the default answer (y or n)
+ask() {
+    local default=yes
+    [ "$1" = y ] || default=no
+    [ "$(menu "$default" "$2" yes no)" = yes ]
+}
+
+install_revise=false
+precompile_tests=false
+precompile_docs=false
+run_tests=false
+
+if $interactive; then
+    if [ ! -t 0 ] || [ ! -t 2 ]; then
+        echo "bin/install: -i needs an interactive terminal." >&2
+        exit 1
+    fi
+    if ! command -v juliaup &> /dev/null; then
+        echo "bin/install: juliaup is not installed. Please install it first:" >&2
+        case "$(uname -s)" in
+            Linux|Darwin)
+                echo "  curl -fsSL https://install.julialang.org | sh" >&2 ;;
+            MINGW*|MSYS*|CYGWIN*)
+                echo "  winget install --name Julia --id 9NJNWW8PVKMN -e -s msstore" >&2 ;;
+            *)
+                echo "  see https://github.com/JuliaLang/juliaup" >&2 ;;
+        esac
+        exit 1
+    fi
+
+    depot=${JULIA_DEPOT_PATH:-$HOME/.julia}
+    depot=${depot%%:*}
+    [ -d "$depot" ] || depot=$HOME
+    free_gb=$(( $(df -Pk "$depot" | awk 'NR==2 {print $4}') / 1024 / 1024 ))
+    if [ "$free_gb" -lt "$MIN_FREE_GB" ]; then
+        echo "bin/install: only ${free_gb} GB free in $depot, at least ${MIN_FREE_GB} GB needed." >&2
+        exit 1
+    fi
+
+    # Channels of the supported Julia versions that juliaup has installed, e.g. 1.13 and
+    # 1.14+opt; both channels of a version use the same manifest
+    installed=()
+    for v in "${supported[@]}"; do
+        for c in "$v" "$v+opt"; do
+            if [ "$(julia "+$c" --startup-file=no \
+                    -e 'print(VERSION.major, ".", VERSION.minor)' 2>/dev/null)" = "$v" ]; then
+                installed+=("$c")
+            fi
+        done
+    done
+
+    # The active Julia can belong to a channel with another name, e.g. release
+    active=$(active_julia)
+    active_ch=$(active_channel)
+    if is_supported "$active" && [[ " ${installed[*]-} " != *" $active_ch "* ]]; then
+        installed+=("$active_ch")
+    fi
+
+    if [ ${#installed[@]} -eq 0 ]; then
+        # The newest version that is released, i.e. not only tested with a pre-release
+        newest=${supported[0]}
+        for v in "${supported[@]}"; do
+            grep -q '^julia_version = ".*-' "Manifest-v$v.toml.default" || newest=$v
+        done
+        echo "None of the supported Julia versions (${supported[*]}) is installed."
+        if ask y "Install Julia $newest with juliaup?"; then
+            juliaup add "$newest"
+            installed=("$newest")
+        else
+            echo "bin/install: no supported Julia version, nothing installed." >&2
+            exit 1
+        fi
+    fi
+
+    active=$(active_julia)
+    active_ch=$(active_channel)
+    if ! is_supported "$active" || [ ${#installed[@]} -gt 1 ]; then
+        echo "Active Julia version: ${active_ch:-none}. Supported and installed: ${installed[*]}"
+        default=$active_ch
+        is_supported "$active" || default=${installed[${#installed[@]}-1]}
+        if ! choice=$(menu "$default" "Julia version to use in this repository:" \
+                "${installed[@]}"); then
+            echo "bin/install: no Julia version selected, nothing installed." >&2
+            exit 1
+        fi
+        if [ "$choice" != "$active_ch" ]; then
+            # Directory override: applies to this repository only
+            juliaup override set "$choice"
+        fi
+    fi
+
+    case "$(basename "${SHELL:-bash}")" in
+        zsh)  rcfile=$HOME/.zshrc ;;
+        fish) rcfile=$HOME/.config/fish/config.fish ;;
+        *)    rcfile=$HOME/.bashrc ;;
+    esac
+    if ! grep -qs "alias jl=" "$rcfile"; then
+        if ask y "Add the alias jl for bin/run_julia to $rcfile?"; then
+            mkdir -p "$(dirname "$rcfile")"
+            echo "alias jl='./bin/run_julia'" >> "$rcfile"
+            echo "Added the alias jl; it is active in new terminals."
+        fi
+    fi
+
+    # The global environment is the default one, e.g. ~/.julia/environments/v1.13
+    if ! julia --startup-file=no -e 'using Pkg; Pkg.activate(; io=devnull)
+            exit(haskey(Pkg.project().dependencies, "Revise") ? 0 : 1)' &> /dev/null &&
+            ask y "Install Revise in the global environment of Julia $(active_julia)?"; then
+        install_revise=true
+    fi
+
+    if ask n "Precompile the test environment?"; then
+        precompile_tests=true
+    fi
+    if ask n "Precompile the docs environment?"; then
+        precompile_docs=true
+    fi
+    if ask n "Run the tests after the installation (up to an hour)?"; then
+        run_tests=true
+    fi
 fi
 
-# Detect Julia version
-julia_version=$("${JULIA[@]}" --version | awk '{print($3)}')
-julia_major=${julia_version:0:3}
-if [[ $julia_major == "1.1" ]]; then
-    julia_major=${julia_version:0:4}
+version=$(active_julia)
+if [ -z "$version" ]; then
+    echo "bin/install: Julia is not installed. Run bin/install -i to install it." >&2
+    exit 1
 fi
-
-echo "Detected Julia version: $julia_version (major: $julia_major)"
-
-export JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
+if ! is_supported "$version"; then
+    echo "bin/install: Julia $version is not supported, use one of: ${supported[*]}" >&2
+    echo "  Run bin/install -i to install or select a supported version." >&2
+    exit 1
+fi
+echo "Installing for Julia $version..."
 
 if [[ "$(uname -s)" == "Linux" ]]; then
     export FONTCONFIG_FILE=/etc/fonts/fonts.conf
@@ -136,144 +263,122 @@ if [[ "$(uname -s)" == "Linux" ]]; then
     # On Ubuntu 22.04: OpenSSL 3.0.2 (artifacts need 3.3+), fontconfig 2.13 (missing
     # FcConfigSetDefaultSubstitute added in 2.15). The dynamic linker reuses already-loaded
     # system libs instead of the bundled ones, so we force the bundled versions in first.
+    _artifacts=${JULIA_DEPOT_PATH:-$HOME/.julia}
+    _artifacts=${_artifacts%%:*}/artifacts
     _PRELOADS=()
-    _BUNDLED=$(find ~/.julia/artifacts -maxdepth 3 -name "libcrypto.so.3"   -path "*/lib/*" 2>/dev/null | head -1); [[ -n "$_BUNDLED" ]] && _PRELOADS+=("$_BUNDLED")
+    _BUNDLED=$(find "$_artifacts" -maxdepth 3 -name "libcrypto.so.3" -path "*/lib/*" 2>/dev/null | head -1)
+    [[ -n "$_BUNDLED" ]] && _PRELOADS+=("$_BUNDLED")
     # Pick the fontconfig that exports FcConfigSetDefaultSubstitute (needed by Pango >= 1.57).
     # Multiple artifact versions may coexist; `find | head -1` can return the wrong one.
     _BUNDLED=""
-    for _fc in $(find ~/.julia/artifacts -maxdepth 3 -name "libfontconfig.so.1" -path "*/lib/*" 2>/dev/null); do
+    while IFS= read -r _fc; do
         if nm -D "$_fc" 2>/dev/null | grep -q FcConfigSetDefaultSubstitute; then
             _BUNDLED="$_fc"
             break
         fi
-    done
+    done < <(find "$_artifacts" -maxdepth 3 -name "libfontconfig.so.1" -path "*/lib/*" 2>/dev/null)
     [[ -n "$_BUNDLED" ]] && _PRELOADS+=("$_BUNDLED")
     if [[ ${#_PRELOADS[@]} -gt 0 ]]; then
-        export LD_PRELOAD=$(IFS=:; echo "${_PRELOADS[*]}")
+        LD_PRELOAD=$(IFS=:; echo "${_PRELOADS[*]}")
+        export LD_PRELOAD
     fi
-    unset _PRELOADS _BUNDLED
+    unset _PRELOADS _BUNDLED _fc _artifacts
 fi
 
-# Detect current git branch
-if [ -d .git ] || git rev-parse --git-dir > /dev/null 2>&1 ; then
-    branch=$(git rev-parse --abbrev-ref HEAD | sed 's/\//-/g')
-else
-    branch=""
-fi
-
-# Delete any existing custom system image for this Julia version and branch
-if [[ $branch != "" ]]; then
-    SOFILE="bin/kps-image-${julia_major}-${branch}.so"
-else
-    SOFILE="bin/kps-image-${julia_major}.so"
-fi
-if test -f "$SOFILE"; then
-    echo "Deleting old system image: $SOFILE"
-    rm -f "$SOFILE"
-fi
-
-# Only accept Julia 1.13 and 1.14
-if [[ $julia_major != "1.13" ]] && [[ $julia_major != "1.14" ]]; then
-    echo "Error: Julia $julia_major is not supported. Only Julia 1.13 and 1.14 are supported."
-    echo "Install it with 'juliaup add 1.13' and pick it from the menu of bin/install."
-    exit 1
-fi
-
-# Remove any existing Manifest.toml symlink so Julia creates a fresh regular file.
-if [ -L "Manifest.toml" ]; then
-    rm -f Manifest.toml
-    echo "Removed stale symlink Manifest.toml"
-fi
-if [ -L "Manifest-v${julia_major}.toml" ]; then
-    rm -f "Manifest-v${julia_major}.toml"
-    echo "Removed stale symlink Manifest-v${julia_major}.toml"
-fi
-
-# Copy the default manifest of this Julia version over the live one, unless the live
-# manifest is what is being updated
-if [[ $update_manifests == false ]]; then
-    default_manifest="Manifest-v${julia_major}.toml.default"
-    if [ ! -f "$default_manifest" ]; then
-        echo "Error: $default_manifest not found"
-        exit 1
-    fi
-    cp "$default_manifest" "Manifest-v${julia_major}.toml"
-    echo "Copied $default_manifest to Manifest-v${julia_major}.toml"
-fi
-
-# Only the main project has a tracked manifest, so only it installs without resolving.
+# Pkg.resolve() does not add a registry on its own and fails in a new, empty depot.
 # Only the General registry is updated: other installed registries (e.g. private ones)
-# may not be reachable and are not needed. The flag keeps Pkg from updating them itself.
-REGISTRY='using Pkg
-if any(r -> r.name == "General", Pkg.Registry.reachable_registries())
-    Pkg.Registry.update("General")
-else
-    Pkg.Registry.add("General")
-end
-Pkg.UPDATED_REGISTRY_THIS_SESSION[] = true
-'
-if [[ $update_manifests == true ]]; then
-    install_verb="Updating"
-    done_message="All projects updated."
-    MAIN_CODE="${REGISTRY}Pkg.update(; update_registry=false)"
-    SUBPROJECT_CODE=$MAIN_CODE
-else
-    install_verb="Instantiating"
-    done_message="All projects installed."
-    MAIN_CODE="${REGISTRY}Pkg.instantiate()"
-    SUBPROJECT_CODE="${REGISTRY}Pkg.resolve(); Pkg.instantiate()"
-fi
+# may not be reachable and are not needed.
+echo "Updating the General registry..."
+julia --startup-file=no -e 'using Pkg
+    any(r -> r.name == "General", Pkg.Registry.reachable_registries()) ?
+        Pkg.Registry.update("General") : Pkg.Registry.add("General")'
+# Keeps Pkg from updating all registries itself; needed in each new Julia process
+no_registry_update='Pkg.UPDATED_REGISTRY_THIS_SESSION[] = true'
 
-FAILED_PROJECTS=()
-
-# Install one project and precompile it, recording the project when the install fails.
-install_project() {
-    local label=$1 project=$2 code=$3
-    echo "${install_verb} ${label} project..."
-    if "${JULIA[@]}" "--project=${project}" -e "$code"; then
-        echo "Precompiling ${label} project..."
-        "${JULIA[@]}" "--project=${project}" -e 'using Pkg; Pkg.precompile()'
-    else
-        FAILED_PROJECTS+=("${label}")
+manifest="Manifest-v$version.toml"
+# examples, test and docs are part of the workspace and use the manifest of the main
+# project, so manifests in these folders and a plain Manifest.toml are stale, and so
+# are the manifests of Julia versions that are no longer supported
+for stale in Manifest.toml Manifest-v*.toml {examples,test,docs}/Manifest*.toml; do
+    [ -f "$stale" ] || continue
+    if [[ $stale == Manifest-v*.toml ]]; then
+        v=${stale#Manifest-v}
+        is_supported "${v%.toml}" && continue
     fi
+    mv "$stale" "$stale.bak"
+    echo "Moved $stale to $stale.bak"
+done
+# Compare two manifests, ignoring the project_hash that Pkg.resolve() updates
+same_packages() {
+    cmp -s <(grep -v '^project_hash' "$1") <(grep -v '^project_hash' "$2")
+}
+manifest_changed=true
+if [ -f "$manifest" ]; then
+    if same_packages "$manifest" "$manifest.default"; then
+        manifest_changed=false
+    else
+        cp "$manifest" "$manifest.bak"
+        echo "Backed up $manifest to $manifest.bak"
+    fi
+fi
+cp "$manifest.default" "$manifest"
+echo "Copied $manifest.default to $manifest"
+# The system image contains the packages of the manifest it was built with
+branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || branch=main
+sysimage="bin/kps-image-$version-$branch.so"
+if $manifest_changed && [ -f "$sysimage" ]; then
+    rm -f "$sysimage"
+    echo "Deleted the system image $sysimage, because the manifest changed"
+fi
+# Keep local configuration files, only provide the default if there is none
+for default in .*.default *.default; do
+    [ -f "$default" ] || continue
+    [[ $default == Manifest-v*.toml.default ]] && continue
+    if [ ! -f "${default%.default}" ]; then
+        cp "$default" "${default%.default}"
+        echo "Copied $default to ${default%.default}"
+    fi
+done
+
+# Resolve, instantiate and precompile the environment in the given folder
+install_env() {
+    echo "Instantiating and precompiling the environment in $1 ..."
+    julia --startup-file=no --project="$1" -e "using Pkg; $no_registry_update
+        Pkg.resolve(); Pkg.instantiate(); Pkg.precompile(; strict=true)"
 }
 
-install_project "main" "." "$MAIN_CODE"
-# Pkg writes a plain Manifest.toml where it found none; name it for this Julia version.
-if [ -f "Manifest.toml" ]; then
-    mv Manifest.toml "Manifest-v${julia_major}.toml"
-    echo "Renamed Manifest.toml to Manifest-v${julia_major}.toml"
+install_env .
+install_env examples
+if $install_revise; then
+    echo "Adding Revise to the global environment ..."
+    julia --startup-file=no -e "using Pkg; $no_registry_update
+        Pkg.activate(); Pkg.add(\"Revise\")"
+fi
+if $precompile_tests; then
+    install_env test
+fi
+if $precompile_docs; then
+    install_env docs
+fi
+if $run_tests; then
+    julia --startup-file=no --project -e "using Pkg; $no_registry_update
+        Pkg.test()"
 fi
 
-rm -f examples/Manifest*.toml
-cp "Manifest-v${julia_major}.toml" "examples/Manifest-v${julia_major}.toml"
-install_project "examples" "examples" "$SUBPROJECT_CODE"
-if [ -f "examples/Manifest.toml" ]; then
-    mv examples/Manifest.toml "examples/Manifest-v${julia_major}.toml"
-    echo "Renamed examples/Manifest.toml to examples/Manifest-v${julia_major}.toml"
-fi
+echo "Installation for Julia $version finished."
 
-# Docs resolves independently (different dep tree)
-rm -f docs/Manifest*.toml
-install_project "docs" "docs" "$SUBPROJECT_CODE"
-if [ -f "docs/Manifest.toml" ]; then
-    mv docs/Manifest.toml "docs/Manifest-v${julia_major}.toml"
-    echo "Renamed docs/Manifest.toml to docs/Manifest-v${julia_major}.toml"
+# Reached only without errors, because of set -e
+if $interactive; then
+    echo
+    printf "\033[1;32mInstallation complete!\033[0m\n"
+    echo
+    echo "You can now launch Julia by typing"
+    if [ "$start_dir" = "$PWD/bin" ]; then
+        echo "cd .."
+    elif [ "$start_dir" != "$PWD" ]; then
+        echo "cd $PWD"
+    fi
+    echo "bin/run_julia"
+    echo "and then get the menu with the examples by typing:"
+    echo "menu()"
 fi
-
-echo
-if [[ ${#FAILED_PROJECTS[@]} -gt 0 ]]; then
-    echo "The following projects FAILED:"
-    for _label in "${FAILED_PROJECTS[@]}"; do
-        echo "  - ${_label}"
-    done
-    exit 1
-fi
-
-printf "\033[1;32m%s\033[0m\n" "$done_message"
-echo
-echo "You can now launch Julia by typing"
-echo "cd .."
-echo "bin/run_julia"
-echo "and then get the menu with the examples by typing:"
-echo "menu()"

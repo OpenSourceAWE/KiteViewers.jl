@@ -86,11 +86,12 @@ all four projects share one manifest. The tests have their own `test/Project.tom
 script activates it at the top (`Pkg.activate(@__DIR__)` unless it is already active), so a single
 test file can be included on its own.
 
-- **Install/setup**: `cd bin && ./install` (juliaup; asks for Julia 1.13 or 1.14, copies the matching
-  `Manifest-v1.xx.toml.default`, then resolves/instantiates the main, examples and docs projects).
+- **Install/setup**: `bin/install` (copies the `Manifest-v1.xx.toml.default` of the active Julia, then
+  resolves, instantiates and precompiles the main and examples projects; `bin/install -i` asks for
+  the Julia version and more).
   The `Manifest-v1.13.toml`/`Manifest-v1.14.toml` files are gitignored; only the `.default` ones are
   tracked. `bin/update_default_manifests` updates, tests and commits them.
-- **Launch a dev REPL**: `./bin/run_julia` (aliased to `jl` by the installer). It sets `NO_MTK=true`,
+- **Launch a dev REPL**: `./bin/run_julia` (aliased to `jl` by `bin/install -i`). It sets `NO_MTK=true`,
   picks GC/compute threads, and starts with `using KiteViewers`; it also picks up a
   `bin/kps-image-<version>-<branch>.so` system image if one was built.
 - **Run the tests**: `include("test/runtests.jl")` from the repo root, or one file such as
