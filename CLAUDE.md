@@ -13,8 +13,9 @@ buttons — in a GLMakie window, and updates it from a `KiteUtils.SysState`.
 
 It contains **no simulation code**. The data flow is always: some caller (a `KiteModels` simulation,
 a log replay, or an external system over HTTP — see `examples/show_messages.jl`) produces a
-`SysState` and calls `update_system(viewer, state)`. `KiteModels` is a test/example dependency only,
-never a runtime one.
+`SysState` and calls `update_system(viewer, state)`. `KiteModels` is a dependency of the
+examples only, never of the package or its tests: KiteModels uses KiteViewers in its own tests and 3D
+examples, so that would be circular.
 
 ## Architecture
 
@@ -77,12 +78,14 @@ anything else.
 Settings come from `KiteUtils` (`data/system.yaml` selects `data/settings.yaml`; `3l_settings.yaml`
 is the three-line variant). The keys this package reads are `segments`, `zoom`, `kite_scale`,
 `fixed_font` (empty = platform default from `default_viewer_font`) and `model` (path to the kite
-`.obj`). `data/` also holds replay fixtures: `tmp_parking.arrow` and `v3_segments.csv`.
+`.obj`). `data/` also holds replay fixtures: `tmp_parking.arrow`, `v3_segments.csv` and
+`parking_4p.arrow`.
 
 ## Development commands
 
-Workspace-based: `Project.toml` declares `[workspace] projects = ["examples", "docs", "test"]`, but
-all four projects share one manifest. The tests have their own `test/Project.toml`; every test
+Workspace-based: `Project.toml` declares `[workspace] projects = ["docs", "test"]`, and these three
+projects share one manifest. `examples/` is not part of it and has its own manifest, so that the
+KiteModels version it uses does not hold back the other packages. The tests have their own `test/Project.toml`; every test
 script activates it at the top (`Pkg.activate(@__DIR__)` unless it is already active), so a single
 test file can be included on its own.
 
@@ -92,15 +95,14 @@ test file can be included on its own.
   The `Manifest-v1.13.toml`/`Manifest-v1.14.toml` files are gitignored; only the `.default` ones are
   tracked. `bin/update_default_manifests` updates, tests and commits them.
 - **Launch a dev REPL**: `./bin/run_julia` (aliased to `jl` by `bin/install -i`). It sets `NO_MTK=true`,
-  picks GC/compute threads, and starts with `using KiteViewers`; it also picks up a
+  picks GC/compute threads, and starts in the `examples` project with `using KiteViewers`; it also picks up a
   `bin/kps-image-<version>-<branch>.so` system image if one was built.
 - **Run the tests**: `include("test/runtests.jl")` from the repo root, or one file such as
   `include("test/test_viewer.jl")`; `Pkg.test()` works too. CI runs
   `julia --project=test test/runtests.jl` under `xvfb-run` with `DISPLAY=:0`. `test/runtests.jl`
-  only changes to the repo root if it is started in `test/`. `test/runtests.jl` includes `test_parking.jl` —
-  a real 20 s `KPS4` simulation driving the viewer — and then asserts elevation, azimuth and winch
-  force on its final state; `test_steering.jl` is a second, longer scenario that the runner does not
-  include. `test/test_dev` and `test/test_main_branch` are shell scripts that install the package
+  only changes to the repo root if it is started in `test/`. `test/test_parking.jl` replays
+  the log `data/parking_4p.arrow` of a 20 s `KPS4` simulation and checks what the viewer draws; record
+  the log again with `examples/record_parking_log.jl`. `test/test_dev` and `test/test_main_branch` are shell scripts that install the package
   from git / from the registry into a throwaway depot.
 - **Run examples**: `include("examples/menu.jl")` from the repo root. `basic_1p.jl`/`basic_4p.jl` are
   the demo-state ones needing no simulation; the rest drive `KiteModels`. `*_bench_video.jl` writes

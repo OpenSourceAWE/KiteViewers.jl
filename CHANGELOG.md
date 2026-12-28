@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+### Changed
+- the tests no longer depend on KiteModels: `test_parking.jl` replays the log
+  `data/parking_4p.arrow`, recorded with `examples/record_parking_log.jl`. This removes the
+  circular dependency between the development environments of KiteViewers and KiteModels
+- `examples` is no longer part of the workspace and has its own default manifests, so KiteModels
+  does not hold back the packages of the main project any more. The tests now use KiteUtils 0.14
+- `bin/run_julia` starts Julia with the `examples` project
+
+### Removed
+- `test/test_steering.jl` and `test/test_for_precompile.jl`, which needed KiteModels and were not
+  part of the test suite
+
 ## KiteViewers v0.7.1 - 2026-12-27
 ### Added
 - experimental support for Julia 1.14 (compat bounds, `Manifest-v1.14.toml.default`, `bin/install`,

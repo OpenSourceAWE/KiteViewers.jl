@@ -23,11 +23,10 @@ Make this checkout ready to use with the tested package versions:
     default manifest can be found; other installed registries are left alone
   - back up manifests that are no longer needed (*.bak): a plain Manifest.toml,
     manifests of unsupported Julia versions, a locally changed
-    Manifest-v<version>.toml and the manifests in examples/, test/ and docs/,
-    which are not used because these folders belong to the workspace of the
-    main project
-  - copy Manifest-v<version>.toml.default to Manifest-v<version>.toml; if this
-    changes the manifest, delete the system image of the current branch,
+    Manifest-v<version>.toml and the manifests in test/ and docs/, which are
+    not used because these folders belong to the workspace of the main project
+  - copy Manifest-v<version>.toml.default to Manifest-v<version>.toml, for the main
+    project and for examples/, which has its own manifest; if this changes a manifest, delete the system image of the current branch,
     bin/kps-image-<version>-<branch>.so, because it was built with other package
     versions
   - copy each other *.default file, e.g. .JETLSConfig.toml.default, to its name
@@ -296,13 +295,13 @@ julia --startup-file=no -e 'using Pkg
 no_registry_update='Pkg.UPDATED_REGISTRY_THIS_SESSION[] = true'
 
 manifest="Manifest-v$version.toml"
-# examples, test and docs are part of the workspace and use the manifest of the main
-# project, so manifests in these folders and a plain Manifest.toml are stale, and so
-# are the manifests of Julia versions that are no longer supported
-for stale in Manifest.toml Manifest-v*.toml {examples,test,docs}/Manifest*.toml; do
+# test and docs are part of the workspace and use the manifest of the main project, so
+# manifests in these folders and a plain Manifest.toml are stale, and so are the
+# manifests of Julia versions that are no longer supported
+for stale in {,examples/}Manifest.toml {,examples/}Manifest-v*.toml {test,docs}/Manifest*.toml; do
     [ -f "$stale" ] || continue
-    if [[ $stale == Manifest-v*.toml ]]; then
-        v=${stale#Manifest-v}
+    if [[ $stale == Manifest-v*.toml || $stale == examples/Manifest-v*.toml ]]; then
+        v=${stale#*Manifest-v}
         is_supported "${v%.toml}" && continue
     fi
     mv "$stale" "$stale.bak"
@@ -312,17 +311,18 @@ done
 same_packages() {
     cmp -s <(grep -v '^project_hash' "$1") <(grep -v '^project_hash' "$2")
 }
-manifest_changed=true
-if [ -f "$manifest" ]; then
-    if same_packages "$manifest" "$manifest.default"; then
-        manifest_changed=false
-    else
-        cp "$manifest" "$manifest.bak"
-        echo "Backed up $manifest to $manifest.bak"
+manifest_changed=false
+for m in "$manifest" "examples/$manifest"; do
+    if [ ! -f "$m" ]; then
+        manifest_changed=true
+    elif ! same_packages "$m" "$m.default"; then
+        manifest_changed=true
+        cp "$m" "$m.bak"
+        echo "Backed up $m to $m.bak"
     fi
-fi
-cp "$manifest.default" "$manifest"
-echo "Copied $manifest.default to $manifest"
+    cp "$m.default" "$m"
+    echo "Copied $m.default to $m"
+done
 # The system image contains the packages of the manifest it was built with
 branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || branch=main
 sysimage="bin/kps-image-$version-$branch.so"

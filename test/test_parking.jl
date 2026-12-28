@@ -3,55 +3,38 @@ using Pkg
 if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
-
-using KiteViewers, KiteModels, KitePodModels, Rotations, Timers
+using KiteViewers, Test
+using KiteViewers: Point3f
 
 set_data_path()
 
-set = load_settings("system.yaml")
-set.rel_tol =0.0001
-set.abs_tol = 0.00006
-kcu::KCU = KCU(set);
-kps4::KPS4 = KPS4(kcu)
-
-# the following values can be changed to match your interest
-dt = 0.05
-TIME = 20
-TIME_LAPSE_RATIO = 1
-STEPS = Int64(round(TIME/dt))
-STATISTIC = false
-SHOW_KITE = false
-# end of user parameter section #
-
 # The viewer state (quat, textnode, ...) is module-global, so all test files share one Viewer3D
 if !@isdefined(viewer) || !isopen(viewer.screen)
-    viewer::Viewer3D = Viewer3D(SHOW_KITE)
+    viewer::Viewer3D = Viewer3D(false)
 end
-set_title!(viewer, "test_parking.jl: 20 s KPS4 simulation")
 
-function update_system2(kps)
-    sys_state = SysState(kps)
-    KiteViewers.update_system(viewer, sys_state; scale = 0.08, kite_scale=3)
-end 
-
-function simulate(integrator, steps)
-    start = integrator.p.iter
-    start_time_ns = time_ns()
-    for i in 1:steps
-        set_depower_steering(kps4.kcu, 0.25, 0.0)            
-        # KitePodModels.on_timer(kcu, dt)
-        KiteModels.next_step!(kps4, integrator; set_speed=0, dt=dt)     
-        reltime = i*dt
-        if mod(i, TIME_LAPSE_RATIO) == 0 || i == steps
-            update_system2(kps4) 
-            wait_until(start_time_ns+dt, always_sleep=true) 
-            start_time_ns = time_ns()
-        end
+@testset "replay of a parking simulation" begin
+    set_title!(viewer, Test.get_testset().description)
+    # recorded with examples/record_parking_log.jl
+    states = load_log("parking_4p"; path=joinpath(dirname(@__DIR__), "data")).syslog
+    segments = se().segments
+    scale = 0.08
+    @test length(states) == 400
+    @test length(states[1].Z) == segments + 5 # four-point kite
+    clear_viewer(viewer; stop_=false)
+    for state in states
+        update_system(viewer, state; scale, kite_scale=3)
     end
-    (integrator.p.iter - start) / steps
+    final = states[end]
+    logged(i) = Point3f(final.X[i], final.Y[i], final.Z[i]) * scale
+    pod = segments + 1
+    # the tether is drawn where it was logged, the kite is enlarged relative to the pod
+    @test all(viewer.points[i] ≈ logged(i) for i in 1:pod)
+    @test all(viewer.points[i] ≈ logged(pod) + 3 * (logged(i) - logged(pod)) for i in pod+1:segments+5)
+    @test rad2deg(calc_elevation(viewer.points[pod])) ≈ 70.879 rtol=1e-3
+    @test length(viewer.part_positions[]) == segments + 5
+    @test length(viewer.positions[]) == segments + 8 # tether segments and bridle springs
+    @test all(p -> all(isfinite, p), viewer.positions[])
+    @test occursin("time:", KiteViewers.textnode[])
 end
-
-integrator = KiteModels.init!(kps4; delta=0, stiffness_factor=0.5, prn=STATISTIC)
-
-av_steps = simulate(integrator, STEPS)
 nothing

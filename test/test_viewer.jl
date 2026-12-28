@@ -126,7 +126,7 @@ end
         end
     end
     set_data_path(data_path)
-    @test isnothing(KiteViewers.reactivate_host_app()) # also exported by KiteModels
+    @test isnothing(KiteViewers.reactivate_host_app())
     @test isnothing(KiteViewers.bring_viewer_to_front())
 end
 

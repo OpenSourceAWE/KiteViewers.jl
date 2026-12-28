@@ -16,5 +16,5 @@ cd KiteViewers.jl
 cd bin
 ./install
 cd ..
-julia --project=test -e "using Pkg; Pkg.instantiate(); using KiteViewers, KiteModels"
+julia --project=test -e "using Pkg; Pkg.instantiate(); using KiteViewers"
 echo "KiteViewers installed successfully!"
