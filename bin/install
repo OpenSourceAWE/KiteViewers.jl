@@ -202,17 +202,20 @@ if [[ $update_manifests == false ]]; then
 fi
 
 # Only the main project has a tracked manifest, so only it installs without resolving.
+# Only the General registry is updated: other installed registries (e.g. private ones)
+# may not be reachable and are not needed. The flag keeps Pkg from updating them itself.
 REGISTRY='using Pkg
 if any(r -> r.name == "General", Pkg.Registry.reachable_registries())
-    Pkg.Registry.update()
+    Pkg.Registry.update("General")
 else
     Pkg.Registry.add("General")
 end
+Pkg.UPDATED_REGISTRY_THIS_SESSION[] = true
 '
 if [[ $update_manifests == true ]]; then
     install_verb="Updating"
     done_message="All projects updated."
-    MAIN_CODE="${REGISTRY}Pkg.update()"
+    MAIN_CODE="${REGISTRY}Pkg.update(; update_registry=false)"
     SUBPROJECT_CODE=$MAIN_CODE
 else
     install_verb="Instantiating"
