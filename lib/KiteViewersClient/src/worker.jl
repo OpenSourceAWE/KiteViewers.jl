@@ -142,18 +142,44 @@ end
 
 # ── Values of the types of KiteUtils and KiteGeometry ───────────────────────
 #
-# They are sent field by field, because the client may use other versions of the packages.
+# They are not sent directly, because the client may use other versions of the packages.
 
 decode(x) = x
 decode(x::Tuple{Symbol, Any}) = decode(Val(x[1]), x[2])
 decode(::Val{:frame}, name) = getglobal(KV.KiteUtils, name)
 decode(::Val{:definition}, json) = KV.KiteGeometry.from_json(json; strict=false)
-decode(::Val{:state}, (parameters, fields)) = state(parameters, fields)
 
-function state(parameters, fields)
+# The state that `update` fills, and the names and lengths of the fields that it gets
+const STATE = Ref{Any}(nothing)
+const LAYOUT = Pair{Symbol, Int}[]
+
+function set_layout(parameters, layout)
     names = [var.name for var in Base.unwrap_unionall(KV.KiteUtils.SysState).parameters]
-    T = KV.KiteUtils.SysState{(parameters[name] for name in names)...}
-    return fill_fields!(T(), fields)
+    STATE[] = KV.KiteUtils.SysState{(parameters[name] for name in names)...}()
+    append!(empty!(LAYOUT), layout)
+    return nothing
+end
+
+# `numbers` are the values of all fields, in the order of the layout
+function update(name, numbers, kwargs)
+    unpack!(STATE[], numbers)
+    api(name, (STATE[],), kwargs)
+end
+
+function unpack!(state, numbers)
+    i = 0
+    for (name, n) in LAYOUT
+        if hasfield(typeof(state), name)
+            field = getfield(state, name)
+            if field isa AbstractArray
+                copyto!(field, 1, numbers, i + 1, min(n, length(field)))
+            else
+                setfield!(state, name, convert(typeof(field), numbers[i + 1]))
+            end
+        end
+        i += n
+    end
+    return nothing
 end
 
 settings(fields) = fill_fields!(KV.KiteUtils.Settings(), fields)

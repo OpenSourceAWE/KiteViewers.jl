@@ -60,11 +60,13 @@ KiteViewers. The buttons and menus are used as there, e.g.
 
 There is one window, so a new viewer replaces the one before.
 """
-struct Viewer3D <: AbstractKiteViewer
-    process::ViewerProcess
-    set::Settings
-    mirrors::Dict{Symbol, Mirror}
-    clicks::Channel{Any}   # changes of the buttons and menus, for the listeners of the user
+mutable struct Viewer3D <: AbstractKiteViewer
+    const process::ViewerProcess
+    const set::Settings
+    const mirrors::Dict{Symbol, Mirror}
+    const clicks::Channel{Any}   # changes of the buttons and menus, for the listeners of the user
+    const buffer::Vector{Float64}   # the numbers of the state that is sent, see `_pack!`
+    state_type::DataType            # the type of the state for which the worker has the layout
 end
 
 const _VIEWER = Ref{Union{Nothing, Viewer3D}}(nothing)
@@ -216,29 +218,68 @@ function _api(kv::Viewer3D, name::Symbol, args...; kwargs...)
     return _call(kv, :api, name, map(_encode, args), _kwargs(kwargs))
 end
 
-# Like `_api`, but only wait for the update before: the simulation can go on while the
-# worker draws.
-function _update(kv::Viewer3D, name::Symbol, args...; kwargs...)
+# Show `state` with the function `name` of KiteViewers, but only wait for the update before:
+# the simulation can go on while the worker draws.
+function _update(kv::Viewer3D, name::Symbol, state::SysState; kwargs...)
     p = _check(kv)
-    call = :(ViewerWorker.api($(QuoteNode(name)), $(map(_encode, args)), $(_kwargs(kwargs))))
     @lock p.lock begin
         _finish_update(p)
-        p.update = Malt.remote_call(Core.eval, p.worker, Main, call)
+        buffer = getfield(kv, :buffer)
+        if getfield(kv, :state_type) !== typeof(state)
+            parameters, layout = _layout(state)
+            _call(kv, :set_layout, parameters, layout)
+            resize!(buffer, sum(last, layout))
+            setfield!(kv, :state_type, typeof(state))
+        end
+        _pack!(buffer, state)
+        # the message is written before `remote_call` returns, so the buffer can be reused
+        p.update = Malt.remote_call(Core.eval, p.worker, Main,
+            :(ViewerWorker.update($(QuoteNode(name)), $buffer, $(_kwargs(kwargs)))))
     end
     return nothing
 end
 
-# Values of types of KiteUtils and KiteGeometry are sent field by field, because the worker
-# may use other versions of these packages; see `decode` in worker.jl.
+# The type parameters of `state`, and the names and lengths of its fields. The worker gets
+# them once and the numbers of `_pack!` with each update. It finds the fields by their
+# names, because it may use another version of KiteUtils.
+function _layout(state::S) where S <: SysState
+    names = [var.name for var in Base.unwrap_unionall(SysState).parameters]
+    layout = [name => length(getfield(state, name)) for name in _state_fields(S)]
+    return Dict{Symbol, Any}(zip(names, S.parameters)), layout
+end
+
+_state_fields(S) = filter(collect(fieldnames(S))) do name
+    fieldtype(S, name) <: Union{Real, AbstractArray{<:Real}}
+end
+
+# Write the numbers `values` into `buffer` after the index `i`, and return the last index.
+# Not inlined: with a hundred of these loops in one function the compiler needs minutes.
+@noinline function _write!(buffer, i, values)
+    for x in values
+        buffer[i += 1] = x
+    end
+    return i
+end
+
+# Write the numbers of all fields of `state` into `buffer`, without allocating memory.
+@generated function _pack!(buffer::Vector{Float64}, state::SysState)
+    writes = map(_state_fields(state)) do name
+        :(i = _write!(buffer, i, getfield(state, $(QuoteNode(name)))))
+    end
+    return quote
+        i = 0
+        $(writes...)
+        return nothing
+    end
+end
+
+# The worker may use other versions of KiteUtils and KiteGeometry, so values of their types
+# are not sent directly; see `decode` in worker.jl.
 _encode(x) = x
 _encode(x::AbstractString) = String(x)
 _encode(x::AbstractArray) = collect(x)
 _encode(frame::KiteUtils.FrameConvention) = (:frame, Symbol(frame))
 _encode(definition::SystemDefinition) = (:definition, to_json(definition))
-function _encode(state::S) where S <: SysState
-    names = [var.name for var in Base.unwrap_unionall(SysState).parameters]
-    return (:state, (Dict{Symbol, Any}(zip(names, S.parameters)), _fields(state)))
-end
 
 function _fields(x)
     fields = Dict{Symbol, Any}()
@@ -337,7 +378,7 @@ function Viewer3D(set::Settings, show_kite=true, autolabel="Autopilot"; precompi
     file = plot_file[]
     values, _ = _call(p, :create, _fields(set), show_kite, String(autolabel), kwargs)
     mirrors = Dict{Symbol, Mirror}()
-    kv = Viewer3D(p, set, mirrors, Channel{Any}(Inf))
+    kv = Viewer3D(p, set, mirrors, Channel{Any}(Inf), Float64[], Nothing)
     for (key, value) in values
         observable = haskey(_GLOBALS, key) ? _GLOBALS[key] : Observable{Any}(value)
         mirrors[key] = Mirror(observable, value, 0)
