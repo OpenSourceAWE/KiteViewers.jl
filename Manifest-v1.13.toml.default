@@ -2,7 +2,7 @@
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "b55bf3b3493bbb55a898ae0ef35f1746caea419f"
+project_hash = "925ac4ac1bdfb1dba50955d9baf3275af52368b3"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -1529,7 +1529,7 @@ uuid = "90980105-b163-44e5-ba9f-8b1c83bb0533"
 version = "0.15.0"
 
 [[deps.KiteViewers]]
-deps = ["FileIO", "GLMakie", "GeometryBasics", "Joysticks", "KiteUtils", "LinearAlgebra", "Parameters", "Pkg", "PrecompileTools", "Printf", "Reexport", "Rotations", "StaticArrays", "StructArrays", "Timers"]
+deps = ["FileIO", "GLMakie", "GeometryBasics", "Joysticks", "KiteGeometry", "KiteUtils", "LinearAlgebra", "Parameters", "Pkg", "PrecompileTools", "Printf", "Reexport", "Rotations", "StaticArrays", "StructArrays", "Timers"]
 path = "."
 uuid = "2e593061-95e7-45e4-95f4-df0491f2e601"
 version = "0.7.3"

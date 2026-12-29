@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+These notes go out as 0.8.0, not as a patch: the `BREAKING:` lines change what a caller on
+`KiteViewers = "0.7"` uses, such as the examples of RobustKiteControllers.
+
+### Changed
+- BREAKING: `init_segments` takes a KiteGeometry `SystemDefinition` in place of a segment matrix;
+  a segment is drawn as tether, wing or bridle from the definition's tethers, spanwise stations
+  and canopy faces. `load_segments`, `SegmentType`/`TETHER`/`BRIDLE`/`WING` and
+  `data/v3_segments.csv` are gone; `examples/park_v3.jl` draws the V3 kite from the structure
+  document KiteGeometry ships for it.
+- BREAKING: the `Viewer3D` field `seg_topology` is now `definition`.
+- `init_segments` draws the canopy faces of a definition as a white surface.
+- `KiteGeometry` 0.8.4 is a dependency and is reexported beside `KiteUtils`. `Point` stays
+  GeometryBasics' one; KiteGeometry's is `KiteGeometry.Point`. If KiteModels is loaded, too, `Point`
+  alone is ambiguous: write `KiteGeometry.Point` or `GeometryBasics.Point`.
+- Each axis of the coordinate system ends in one cone instead of a stack of cylinders, which
+  needs `GeometryBasics` 0.5.8.
+- Every sphere the viewer draws has 242 faces instead of 1058.
+
 ## KiteViewers v0.7.3 - 2026-12-29
 ### Changed
 - The status text shows the heading and the course from -180° to 180° instead of from 0° to 360°. The heading of a

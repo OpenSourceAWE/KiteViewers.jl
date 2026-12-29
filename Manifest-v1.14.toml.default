@@ -4,7 +4,7 @@ environment_id = "2e593061-95e7-45e4-95f4-df0491f2e601"
 environment_name = "KiteViewers"
 julia_version = "1.14.0-rc2"
 manifest_format = "2.2"
-project_hash = "b55bf3b3493bbb55a898ae0ef35f1746caea419f"
+project_hash = "925ac4ac1bdfb1dba50955d9baf3275af52368b3"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -2044,7 +2044,7 @@ version = "0.15.0"
     edition = "1.13"
 
 [[deps.KiteViewers]]
-deps = ["FileIO", "GLMakie", "GeometryBasics", "Joysticks", "KiteUtils", "LinearAlgebra", "Parameters", "Pkg", "PrecompileTools", "Printf", "Reexport", "Rotations", "StaticArrays", "StructArrays", "Timers"]
+deps = ["FileIO", "GLMakie", "GeometryBasics", "Joysticks", "KiteGeometry", "KiteUtils", "LinearAlgebra", "Parameters", "Pkg", "PrecompileTools", "Printf", "Reexport", "Rotations", "StaticArrays", "StructArrays", "Timers"]
 path = "."
 uuid = "2e593061-95e7-45e4-95f4-df0491f2e601"
 version = "0.7.3"
