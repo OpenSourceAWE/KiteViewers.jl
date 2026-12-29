@@ -2047,7 +2047,7 @@ version = "0.15.0"
 deps = ["FileIO", "GLMakie", "GeometryBasics", "Joysticks", "KiteUtils", "LinearAlgebra", "Parameters", "Pkg", "PrecompileTools", "Printf", "Reexport", "Rotations", "StaticArrays", "StructArrays", "Timers"]
 path = "."
 uuid = "2e593061-95e7-45e4-95f4-df0491f2e601"
-version = "0.7.2"
+version = "0.7.3"
 
     [deps.KiteViewers.julia]
     edition = "1.13"
