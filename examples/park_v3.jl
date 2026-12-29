@@ -1,14 +1,18 @@
 using KiteViewers, KiteUtils
 using Timers: wait_until
+using Logging: ConsoleLogger, Error, with_logger
 
 # Replays the V3 parking log `data/tmp_parking.arrow`, drawn from KiteGeometry's V3 document.
 # Run it from the repository root; it needs no simulation package.
 
 TIME_LAPSE_RATIO = 1 # 1 = real time; N = N times faster, drawing every N-th log row
 
-# strict=false drops the pulley efficiency of a SymbolicAWEModels pulley model
+# strict=false drops the pulley efficiency of a SymbolicAWEModels pulley model; the logger hides
+# the warning about it
 v3_structure = joinpath(pkgdir(KiteGeometry), "test", "data", "v3_psm_structure.yml")
-definition = load_structure(v3_structure; strict=false)
+definition = with_logger(ConsoleLogger(stderr, Error)) do
+    load_structure(v3_structure; strict=false)
+end
 # This old log does not say that its attitude is given in the KA frame. Its azimuth has the opposite
 # sign of today, and its course is shifted by 180°; see data/README.md.
 log = load_log("tmp_parking"; frame=KA)
