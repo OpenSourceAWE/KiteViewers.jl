@@ -394,12 +394,8 @@ function update_system(kv::AKV, state::SysState; scale=1.0, kite_scale=1.0,
     update_status_text!(kv, state; height, wind)
 end
 
-"""
-    wrapped_deg(angle)
-
-Convert `angle` [rad] to degrees in the range -180° to 180°, rounded to the two digits that the
-status text shows. Adding zero turns a -0.0 into 0.0.
-"""
+# Convert `angle` [rad] to degrees in the range -180° to 180°, rounded to the two digits that the
+# status text shows. Adding zero turns a -0.0 into 0.0.
 wrapped_deg(angle) = round(rad2deg(wrap2pi(angle)), digits=2) + 0.0
 
 """
