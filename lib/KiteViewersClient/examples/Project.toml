@@ -1,0 +1,22 @@
+[deps]
+Joysticks = "82f05805-4863-42dc-b1a7-0852bd62c632"
+KiteModels = "b94af626-7959-4878-9336-2adc27959007"
+KitePodModels = "9de5dc81-f971-414a-927b-652b2f41c539"
+KiteUtils = "90980105-b163-44e5-ba9f-8b1c83bb0533"
+KiteViewersClient = "96d36f90-c057-45a3-9db4-c86a77086832"
+MakieControlPlotsClient = "13712235-2858-4fd7-90aa-6c4df06e6049"
+Pkg = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
+REPL = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
+Timers = "21f18d07-b854-4dab-86f0-c15a3821819a"
+
+[sources]
+KiteViewersClient = {path = ".."}
+
+[compat]
+Joysticks = "0.1.2, 0.1.4"
+KiteModels = "0.15"
+KiteUtils = "0.15"
+MakieControlPlotsClient = "0.1"
+Pkg = "1.13, 1.14"
+Timers = "0.1.5"
+julia = "1.13, 1.14"

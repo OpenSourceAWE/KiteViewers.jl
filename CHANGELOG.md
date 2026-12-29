@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+### Added
+- the package `KiteViewersClient` in `lib/KiteViewersClient`: the 3D viewer, executed in a separate Julia process.
+  Makie is not loaded in the process of the user, and drawing does not slow down the simulation. The buttons and menus
+  work as before. `bin/run_client` starts Julia with it and defines `menu()`, which runs the examples with the client.
+
 ## KiteViewers v0.8.0 - 2026-12-29
 ### Changed
 - BREAKING: `init_segments` takes a KiteGeometry `SystemDefinition` in place of a segment matrix;

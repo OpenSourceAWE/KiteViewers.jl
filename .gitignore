@@ -15,3 +15,4 @@ Manifest-v1.14.toml
 docs/Manifest.toml
 docs/build
 data/tmp_sinus.arrow
+lib/KiteViewersClient/**/Manifest*.toml
