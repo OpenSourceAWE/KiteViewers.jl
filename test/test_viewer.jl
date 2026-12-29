@@ -265,7 +265,7 @@ end
     @test isnothing(show_table("Statistics", ["energy:" => "  123 Wh", "max height:" => "  357  m"]))
     table = only(KiteViewers.TABLES)
     @test isopen(table)
-    @test size(KiteViewers.GLMakie.colorbuffer(table)) == (88, 400)
+    @test length(unique(KiteViewers.GLMakie.colorbuffer(table))) > 1 # the text is drawn
     close(viewer_menus)
     @test !isopen(table) && isempty(KiteViewers.TABLES)
     @test !isopen(viewer_menus.screen)
