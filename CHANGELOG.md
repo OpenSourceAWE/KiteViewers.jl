@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## KiteViewers v0.7.3 - 2026-12-29
 ### Changed
 - The status text shows the heading and the course from -180° to 180° instead of from 0° to 360°. The heading of a
   parked kite now moves around 0° and no longer jumps between 0° and 359°. The state itself is not changed.
