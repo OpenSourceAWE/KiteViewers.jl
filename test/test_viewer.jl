@@ -65,6 +65,14 @@ end
     @test occursin("wind_gnd:", KiteViewers.textnode2[])
     @test occursin("wind@200m:", KiteViewers.textnode2[])
     @test occursin("wind@kite:", KiteViewers.textnode2[])
+
+    # heading and course are shown from -180° to 180°
+    viewer.step = 0
+    state.heading = deg2rad(359.13)
+    state.course = 2π - 1e-6 # must not be shown as -0.00
+    update_status_text!(viewer, state)
+    @test occursin("heading:   -0.87 °", KiteViewers.textnode[])
+    @test occursin("course:     0.00 °", KiteViewers.textnode[])
 end
 
 @testset "buttons and controls" begin
