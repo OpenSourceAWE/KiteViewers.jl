@@ -394,6 +394,10 @@ function update_system(kv::AKV, state::SysState; scale=1.0, kite_scale=1.0,
     update_status_text!(kv, state; height, wind)
 end
 
+# Convert `angle` [rad] to degrees in the range -180° to 180°, rounded to the two digits that the
+# status text shows. Adding zero turns a -0.0 into 0.0.
+wrapped_deg(angle) = round(rad2deg(wrap2pi(angle)), digits=2) + 0.0
+
 """
     update_status_text!(kv::AKV, state::SysState; height=state.Z[end], wind=[:v_wind_200m, :v_wind_kite])
 
@@ -427,8 +431,8 @@ function update_status_text!(kv::AKV, state::SysState; height=state.Z[end],
     if mod(kv.step - 1, kv.mod_text) == 0
         msg = "time:      $(@sprintf("%7.2f", state.time)) s\n" *
             "height:    $(@sprintf("%7.2f", height)) m     "  * "length:  $(@sprintf("%7.2f", state.l_tether[1])) m\n" *
-            "elevation: $(@sprintf("%7.2f", state.elevation/pi*180.0)) °     " * "heading: $(@sprintf("%7.2f", state.heading/pi*180.0)) °\n" *
-            "azimuth:   $(@sprintf("%7.2f", azimuth/pi*180.0)) °     " * "course:  $(@sprintf("%7.2f", state.course/pi*180.0)) °\n" *
+            "elevation: $(@sprintf("%7.2f", state.elevation/pi*180.0)) °     " * "heading: $(@sprintf("%7.2f", wrapped_deg(state.heading))) °\n" *
+            "azimuth:   $(@sprintf("%7.2f", azimuth/pi*180.0)) °     " * "course:  $(@sprintf("%7.2f", wrapped_deg(state.course))) °\n" *
             "v_reelout: $(@sprintf("%7.2f", state.v_reelout[1])) m/s   " * "p_mech: $(@sprintf("%8.2f", power)) W\n" *
             "force:     $(@sprintf("%7.2f", state.winch_force[1]    )) N     " * "energy: $(@sprintf("%8.2f", kv.energy)) Wh\n"
         textnode[] = msg
