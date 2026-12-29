@@ -78,7 +78,7 @@ function simulate(integrator, steps; log=false)
     (integrator.p.iter - start) / steps
 end
 
-integrator = KiteModels.init!(kps3, delta=0, stiffness_factor=0.8, prn=STATISTIC)
+integrator = KiteModels.init!(kps3; prn=STATISTIC)
 
 av_steps = simulate(integrator, STEPS, log=SAVE_PNG)
 if PLOT_PERFORMANCE

@@ -4,6 +4,14 @@
 ### Changed
 - The status text shows the heading and the course from -180° to 180° instead of from 0° to 360°. The heading of a
   parked kite now moves around 0° and no longer jumps between 0° and 359°. The state itself is not changed.
+- The examples and tests need KiteModels 0.15 and KiteUtils 0.15, and the default manifests are updated. The package
+  itself still works with KiteUtils 0.13 to 0.15.
+- `examples/park_v3.jl` loads the attitude of its log in the KA frame. The new `data/README.md` says which angles of
+  this old log differ from the current convention.
+
+### Fixed
+- `examples/show_messages.jl` failed, because it created the `SysState` from a list of 35 values in a fixed order. It
+  now fills the fields by name, and reports the end of the simulation instead of stopping with an error.
 
 ## KiteViewers v0.7.2 - 2026-12-28
 ### Changed

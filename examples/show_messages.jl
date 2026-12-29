@@ -1,10 +1,10 @@
 # http example
-using HTTP, JSON3, StructTypes
+using HTTP, JSON3, KiteUtils
 
 url = "http://localhost:8080"
 
 function init()
-    response = HTTP.get(url*"/init")
+    response = HTTP.get(url*"/init"; status_exception=false)
     if response.status == 200
         return JSON3.read(response.body)
     else
@@ -13,7 +13,7 @@ function init()
 end
 
 function get_sys_state_dict()
-    response = HTTP.get(url*"/sys_state")
+    response = HTTP.get(url*"/sys_state"; status_exception=false)
     if response.status == 200
         return JSON3.read(response.body)
     else
@@ -21,48 +21,25 @@ function get_sys_state_dict()
     end
 end
 
+# Fill the fields of the message by their name. Fields that are missing in the message keep their
+# default value, and fields that SysState does not have are ignored.
 function sys_state_dict2struct(sys_state_dict)
-    P = length(sys_state_dict.Z)
-    SysState{P}(sys_state_dict[:time],
-        sys_state_dict[:t_sim],
-        sys_state_dict[:sys_state],
-        sys_state_dict[:e_mech],
-        sys_state_dict[:orient],
-        sys_state_dict[:elevation],
-        sys_state_dict[:azimuth],
-        sys_state_dict[:l_tether],
-        sys_state_dict[:v_reelout],
-        sys_state_dict[:winch_force],
-        sys_state_dict[:depower],
-        sys_state_dict[:steering],
-        sys_state_dict[:heading],
-        sys_state_dict[:course],
-        sys_state_dict[:v_app],
-        sys_state_dict[:vel_kite],
-        sys_state_dict[:X],
-        sys_state_dict[:Y],
-        sys_state_dict[:Z],
-        sys_state_dict[:var_01],
-        sys_state_dict[:var_02],
-        sys_state_dict[:var_03],
-        sys_state_dict[:var_04],
-        sys_state_dict[:var_05],
-        sys_state_dict[:var_06],
-        sys_state_dict[:var_07],
-        sys_state_dict[:var_08],
-        sys_state_dict[:var_09],
-        sys_state_dict[:var_10],
-        sys_state_dict[:var_11],
-        sys_state_dict[:var_12],
-        sys_state_dict[:var_13],
-        sys_state_dict[:var_14],
-        sys_state_dict[:var_15],
-        sys_state_dict[:var_16]
-    )
+    state = SysState(length(sys_state_dict.Z))
+    for (name, value) in pairs(sys_state_dict)
+        if hasproperty(state, name) && !isnothing(value)
+            field = getproperty(state, name)
+            if field isa AbstractVector
+                field .= value
+            else
+                setproperty!(state, name, value)
+            end
+        end
+    end
+    return state
 end
 
 function get_sys_state()
-    response = HTTP.get(url*"/sys_state")
+    response = HTTP.get(url*"/sys_state"; status_exception=false)
     if response.status == 200
         return sys_state_dict2struct(JSON3.read(response.body))
     else
