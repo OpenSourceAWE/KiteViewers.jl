@@ -1,9 +1,6 @@
 # Changelog
 
-## Unreleased
-These notes go out as 0.8.0, not as a patch: the `BREAKING:` lines change what a caller on
-`KiteViewers = "0.7"` uses, such as the examples of RobustKiteControllers.
-
+## KiteViewers v0.8.0 - 2026-12-29
 ### Changed
 - BREAKING: `init_segments` takes a KiteGeometry `SystemDefinition` in place of a segment matrix;
   a segment is drawn as tether, wing or bridle from the definition's tethers, spanwise stations
