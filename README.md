@@ -121,6 +121,8 @@ save_png(kv::AKV; filename="video", index = 1)
 stop(kv::AKV)
 set_status(kv::AKV, status_text)
 set_title!(kv::Viewer3D, title)
+show_table(title, rows)
+close(kv::Viewer3D)
 ```
 
 ## Examples

@@ -67,8 +67,11 @@ import Malt
         @test occursin("height:      12.00 m", text())
     end
     @testset "closing" begin
+        show_table("Statistics", ["max height:" => "  357  m"])
+        @test remote(:(length(KiteViewers.TABLES))) == 1
         @test isopen(viewer)
         close(viewer)
+        @test remote(:(isempty(KiteViewers.TABLES)))
         wait(viewer.screen)
         @test !isopen(viewer)
     end

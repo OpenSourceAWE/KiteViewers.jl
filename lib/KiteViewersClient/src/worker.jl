@@ -121,7 +121,7 @@ function get_field(name)
     error("The field `$name` of a Viewer3D cannot be read by KiteViewersClient.")
 end
 
-close_window() = (close(VIEWER[].screen); nothing)
+close_viewer() = (close(VIEWER[]); nothing)
 
 # A function of KiteViewers with the viewer as first argument
 function api(name, args, kwargs)
@@ -131,7 +131,7 @@ function api(name, args, kwargs)
 end
 
 # A function of KiteViewers without a viewer
-api0(name) = (getglobal(KV, name)(); nothing)
+api0(name, args...) = (getglobal(KV, name)(args...); nothing)
 
 # Relative paths refer to the working directory of the client, e.g. the folder `video`
 function reply(f, dir, args...)

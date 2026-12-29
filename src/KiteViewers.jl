@@ -16,6 +16,7 @@ using Pkg
 
 export AKV, AbstractKiteViewer, Viewer3D                               # types
 export clear_viewer, pause, save_png, set_status, set_title!, stop     # functions
+export show_table                                                      # window with a table
 export update_system, update_status_text!                              # kite power system and status text
 export init_segments, update_segments!                                 # SystemDefinition
 export bring_viewer_to_front, reactivate_host_app

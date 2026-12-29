@@ -202,6 +202,46 @@ function set_title!(kv::Viewer3D, title)
     nothing
 end
 
+const TABLES = GLMakie.Screen[] # the windows opened by `show_table`
+
+"""
+    show_table(title, rows)
+
+Open a window with the title `title` that shows a table, for example the statistics of a flight.
+`rows` is a vector of pairs of a label and a text, like `"max height:" => "  357  m"`. The texts are
+shown in a font with a fixed width, so they are aligned if they have the same length.
+[`close(viewer)`](@ref close(::Viewer3D)) closes the window, too.
+"""
+function show_table(title, rows)
+    width, border, row_height, value_pos, font_size = 400, 20, 32, 250, 24
+    height = row_height * length(rows) + border + 4
+    fig = Figure(size=(width, height))
+    font = default_viewer_font(se())
+    for (i, (label, value)) in enumerate(rows)
+        y = height - border - i * row_height
+        text!(fig.scene, border, y; text=String(label), fontsize=font_size, space=:pixel)
+        text!(fig.scene, value_pos, y; text=String(value), fontsize=font_size, font, space=:pixel)
+    end
+    screen = GLMakie.Screen()
+    display(screen, fig)
+    GLMakie.set_title!(screen, String(title))
+    filter!(isopen, TABLES)
+    push!(TABLES, screen)
+    nothing
+end
+
+"""
+    close(kv::Viewer3D)
+
+Close the window of the viewer and those opened by [`show_table`](@ref).
+"""
+function Base.close(kv::Viewer3D)
+    foreach(close, filter(isopen, TABLES))
+    empty!(TABLES)
+    isopen(kv.screen) && close(kv.screen)
+    nothing
+end
+
 """
     Viewer3D(show_kite=true, autolabel="Autopilot"; precompile=false, px_per_unit=2.0)
 

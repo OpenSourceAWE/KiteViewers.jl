@@ -61,6 +61,8 @@ eventually(f) = timedwait(f, 5; pollint=0.01) === :ok
         @test last_call() == "(:set_title!, \"tit\", NamedTuple())"
         save_png(viewer; index=3)
         @test last_call() == "(:save_png, (index = 3,))"
+        show_table("stats", ["a" => SubString("1 m", 1)])
+        @test last_call() == "(:show_table, \"stats\", [\"a\" => \"1 m\"])"
         mktempdir() do dir
             cd(bring_viewer_to_front, dir)   # calls use the directory of the client
             @test remote(:(last(KiteViewers.CALLS)[2])) == realpath(dir)

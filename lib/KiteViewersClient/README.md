@@ -60,7 +60,7 @@ line `const KiteViewers = KiteViewersClient`.
 - `isopen(viewer)` and `close(viewer)` do what their name says; `viewer.screen` and
   `viewer.fig.scene` can be used instead of `viewer`.
 - `start_worker(; project)` uses another environment for the worker. It must contain
-  KiteViewers 0.8 or newer.
+  KiteViewers 0.8.1 or newer.
 - `stop_worker()` stops the worker and closes the window.
 
 ## Examples
@@ -79,8 +79,7 @@ client.
 
 - Makie itself is not available: `viewer.fig`, `viewer.scene3D` and `viewer.screen` only
   support `isopen`, `close` and `wait`, and only the attributes of the widgets that
-  are mentioned above are supported. The example `autopilot.jl` of KiteControllers uses
-  more and does not work yet.
+  are mentioned above are supported.
 - An error in `update_system`, `update_segments!` or `update_status_text!` is thrown by the
   next call.
 - A new viewer replaces the one before, which can no longer be used.

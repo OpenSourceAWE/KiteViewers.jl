@@ -16,7 +16,7 @@ using Reexport: @reexport
 using KiteUtils: calc_heading # KiteGeometry exports another calc_heading
 
 export AKV, AbstractKiteViewer, Viewer3D
-export clear_viewer, pause, save_png, set_status, set_title!, stop
+export clear_viewer, pause, save_png, set_status, set_title!, show_table, stop
 export update_system, update_status_text!
 export init_segments, update_segments!
 export bring_viewer_to_front, reactivate_host_app
@@ -397,9 +397,10 @@ wait(w::RemoteWindow) = wait(getfield(w, :viewer))
 """
     close(kv::Viewer3D)
 
-Close the window of the viewer.
+Close the window of the viewer and those opened by [`show_table`](@ref).
 """
-close(kv::Viewer3D) = isopen(kv) ? _call(kv, :close_window) : nothing
+close(kv::Viewer3D) =
+    _is_running(getfield(kv, :process)) ? _call(kv, :close_viewer) : nothing
 
 """
     wait(kv::Viewer3D)
@@ -475,6 +476,20 @@ for (name, signature) in (
         $name(kv::AKV, state::SysState; kwargs...) =
             _update(kv, $(QuoteNode(name)), state; kwargs...)
     end
+end
+
+"""
+    show_table(title, rows)
+
+The function `show_table` of KiteViewers, executed in the worker process: open a window that
+shows `rows`, a vector of pairs of a label and a text.
+"""
+function show_table(title, rows)
+    rows = [String(label) => String(value) for (label, value) in rows]
+    _, changes = _call(_process(), :api0, :show_table, String(title), rows)
+    kv = _VIEWER[]
+    kv === nothing || _apply!(kv, changes)
+    return nothing
 end
 
 for name in (:bring_viewer_to_front, :reactivate_host_app)

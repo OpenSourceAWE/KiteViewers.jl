@@ -93,6 +93,8 @@ function update_system(kv, state; kwargs...)
     push!(CALLS, (:update_system, state, (; kwargs...)))
 end
 bring_viewer_to_front() = push!(CALLS, (:bring_viewer_to_front, pwd()))
+show_table(title, rows) = push!(CALLS, (:show_table, title, rows))
+Base.close(kv::Viewer3D) = close(kv.screen)
 reactivate_host_app() = push!(CALLS, (:reactivate_host_app,))
 
 end
