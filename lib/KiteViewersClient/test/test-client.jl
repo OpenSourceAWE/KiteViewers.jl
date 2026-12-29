@@ -46,6 +46,17 @@ eventually(f) = timedwait(f, 5; pollint=0.01) === :ok
         @test remote(:(let k = last(KiteViewers.CALLS)[3]
             (k.scale, k.frame == KiteViewers.KiteUtils.KS, k.wind)
         end)) == (0.08, true, [:v_wind_gnd])
+        larger = demo_state_4p(7)            # another size
+        update_system(viewer, larger)
+        viewer.mod_text
+        @test remote(:(last(KiteViewers.CALLS)[2].Z)) == Vector(larger.Z)
+        update_system(viewer, state)
+        viewer.mod_text
+        @test remote(:(last(KiteViewers.CALLS)[2].X)) == Vector(state.X)
+        buffer = getfield(viewer, :buffer)
+        allocated(buffer, state) = @allocated KVC._pack!(buffer, state)
+        allocated(buffer, state)
+        @test allocated(buffer, state) == 0
         state.time = 1001                    # takes 0.5 s in the worker
         @test (@elapsed update_system(viewer, state)) < 0.4
         @test (@elapsed update_system(viewer, state)) > 0.2
