@@ -23,6 +23,8 @@ KiteViewers.stop
 KiteViewers.pause
 KiteViewers.set_status
 KiteViewers.set_title!
+KiteViewers.show_table
+Base.close(::KiteViewers.Viewer3D)
 KiteViewers.copy_examples
 KiteViewers.create_coordinate_system
 KiteViewers.axis_arrowhead!

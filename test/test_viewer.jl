@@ -262,8 +262,14 @@ end
 
 @testset "closing the window" begin
     # don't leave the window of the last viewer open
-    close(viewer_menus.screen)
+    @test isnothing(show_table("Statistics", ["energy:" => "  123 Wh", "max height:" => "  357  m"]))
+    table = only(KiteViewers.TABLES)
+    @test isopen(table)
+    @test length(unique(KiteViewers.GLMakie.colorbuffer(table))) > 1 # the text is drawn
+    close(viewer_menus)
+    @test !isopen(table) && isempty(KiteViewers.TABLES)
     @test !isopen(viewer_menus.screen)
+    @test isnothing(close(viewer_menus)) # no error on a closed window
     @test isnothing(set_title!(viewer_menus, "closed")) # no error on a closed window
 end
 nothing

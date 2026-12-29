@@ -73,6 +73,14 @@ to hook up buttons without importing anything else. `init_segments`/`update_segm
   Examples and tests therefore assume the REPL is at the repo root; `se()` fails or reads the wrong
   settings otherwise.
 
+### The client package
+
+`lib/KiteViewersClient` is a package of its own (not part of the workspace) that runs KiteViewers in a worker process,
+started with Malt.jl. `src/worker.jl` is included into the worker; it mirrors the observables listed in its `WIDGETS` and
+`GLOBALS`, and sends the changes back. A new button, menu or exported function of KiteViewers must be added there and in
+`src/KiteViewersClient.jl`. `test/stub` is a stand-in for KiteViewers, for tests without a display. `bin/run_client` starts
+a REPL with it.
+
 ### Configuration
 
 Settings come from `KiteUtils` (`data/system.yaml` selects `data/settings.yaml`; `3l_settings.yaml`

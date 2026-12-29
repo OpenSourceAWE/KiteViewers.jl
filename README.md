@@ -91,6 +91,10 @@ alias jl='./bin/run_julia'
 
 Then you can launch Julia, using the `run_julia` script just by typing `jl`.
 
+## Viewer in a separate process
+The package [KiteViewersClient](lib/KiteViewersClient/README.md) in the folder `lib` offers the same viewer, but runs it in
+a separate Julia process. Your simulation then does not load Makie and does not wait for the drawing.
+
 ## Exported types
 
 ```julia
@@ -117,6 +121,8 @@ save_png(kv::AKV; filename="video", index = 1)
 stop(kv::AKV)
 set_status(kv::AKV, status_text)
 set_title!(kv::Viewer3D, title)
+show_table(title, rows)
+close(kv::Viewer3D)
 ```
 
 ## Examples

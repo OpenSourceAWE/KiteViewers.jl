@@ -1,0 +1,28 @@
+name = "KiteViewersClient"
+uuid = "96d36f90-c057-45a3-9db4-c86a77086832"
+version = "0.1.0"
+authors = ["Uwe Fechner <fechner@aenarete.eu> and contributors"]
+
+[deps]
+KiteGeometry = "941ca69c-4b42-4a27-9601-abc4d37bf99e"
+KiteUtils = "90980105-b163-44e5-ba9f-8b1c83bb0533"
+Malt = "36869731-bdee-424d-aa32-cab38c994e3b"
+Observables = "510215fc-4207-5dde-b226-833fc4488ee2"
+Reexport = "189a3867-3050-52da-a836-e630ba90ab69"
+
+[compat]
+KiteGeometry = "0.8.4"
+KiteUtils = "0.15"
+Logging = "1"
+Malt = "1.5"
+Observables = "0.5"
+Reexport = "1"
+Test = "1"
+julia = "1.13, 1.14"
+
+[extras]
+Logging = "56ddb016-857b-54e1-b83d-db4d58db5568"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Logging", "Test"]

@@ -1,0 +1,61 @@
+#!/bin/bash -eu
+# SPDX-FileCopyrightText: 2026 Uwe Fechner
+# SPDX-License-Identifier: MIT
+
+print_usage() {
+    cat <<'EOF'
+Usage: bin/run_client [-h|--help] [julia options]
+
+Start an interactive Julia REPL with KiteViewersClient, which runs KiteViewers in a
+separate process.
+
+The script
+  - uses the environment lib/KiteViewersClient/examples and instantiates it at the
+    first start with a Julia version
+  - loads Revise, if it is available (e.g. in the global environment), and then
+    KiteViewersClient
+  - starts the worker process, which loads KiteViewers in the background from the
+    main project; run bin/install once before
+  - defines the function menu() to run the examples with the client; their plots are shown
+    by MakieControlPlotsClient
+
+All arguments are passed to Julia.
+EOF
+}
+
+case "${1:-}" in
+    -h|--help)
+        print_usage
+        exit 0
+        ;;
+esac
+
+cd "$(dirname "$0")/.."
+
+export JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
+export NO_MTK=true # as in bin/run_julia
+
+version=$(julia --startup-file=no -e 'print(VERSION.major, ".", VERSION.minor)')
+if [[ ! -s Manifest-v$version.toml ]]; then
+    echo "bin/run_client: no Manifest-v$version.toml; run bin/install first." >&2
+    exit 1
+fi
+
+project=lib/KiteViewersClient/examples
+manifest=$project/Manifest-v$version.toml
+if [[ ! -s $manifest ]]; then
+    # Pkg resolves into Manifest.toml unless the versioned name is already a file
+    : > "$manifest"
+    julia --startup-file=no -e 'using Pkg; Pkg.activate(ARGS[1])
+        Pkg.resolve(); Pkg.instantiate()' "$project"
+fi
+
+julia --project="$project" -i -e 'if Base.find_package("Revise") !== nothing
+    using Revise
+end
+using KiteViewersClient
+start_worker()
+function menu()
+    include(joinpath(pwd(), "lib/KiteViewersClient/examples/menu.jl"))
+    return nothing
+end' "$@"
