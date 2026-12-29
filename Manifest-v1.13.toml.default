@@ -1532,7 +1532,7 @@ version = "0.15.0"
 deps = ["FileIO", "GLMakie", "GeometryBasics", "Joysticks", "KiteGeometry", "KiteUtils", "LinearAlgebra", "Parameters", "Pkg", "PrecompileTools", "Printf", "Reexport", "Rotations", "StaticArrays", "StructArrays", "Timers"]
 path = "."
 uuid = "2e593061-95e7-45e4-95f4-df0491f2e601"
-version = "0.8.0"
+version = "0.8.1"
 
 [[deps.Krylov]]
 deps = ["LinearAlgebra", "Printf", "SparseArrays"]

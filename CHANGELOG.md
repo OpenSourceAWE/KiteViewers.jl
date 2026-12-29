@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## KiteViewers v0.8.1 - 2026-12-29
 ### Added
 - the package `KiteViewersClient` in `lib/KiteViewersClient`: the 3D viewer, executed in a separate Julia process.
   Makie is not loaded in the process of the user, and drawing does not slow down the simulation. The buttons and menus
