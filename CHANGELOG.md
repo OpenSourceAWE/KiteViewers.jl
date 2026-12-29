@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+### Fixed
+- the STOP button ends the simulation in the examples `reelout_1p.jl`, `reelout_4p.jl`, `steering_4p.jl` and
+  `depower_simple.jl`; the performance plot then shows the simulated part only
+- RUN starts the simulation of `depower_simple.jl` again after it has ended
+- `park_v3.jl` no longer prints a warning about the efficiency of the pulleys
+
 ## KiteViewers v0.8.1 - 2026-12-29
 ### Added
 - the package `KiteViewersClient` in `lib/KiteViewersClient`: the 3D viewer, executed in a separate Julia process.

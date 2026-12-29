@@ -46,6 +46,10 @@ function simulate(integrator, steps; log=false)
     bring_viewer_to_front()
      # warmup
     for i in 1:steps
+        if viewer.stop # set by the STOP button
+            resize!(time_vec, div(i-1, TIME_LAPSE_RATIO))
+            break
+        end
         iter = kps3.iter
         if i > 300
             v_ro += acc*dt
@@ -59,6 +63,7 @@ function simulate(integrator, steps; log=false)
             end
             if SHOW_VIEWER
                 wait_until(start_time_ns+dt*1e9, always_sleep=true) 
+                yield() # wait_until does not sleep if the simulation is late
             end
             if i == 1
                 time_ = 0.0
@@ -81,9 +86,9 @@ end
 integrator = KiteModels.init!(kps3; prn=STATISTIC)
 
 av_steps = simulate(integrator, STEPS, log=SAVE_PNG)
-if PLOT_PERFORMANCE
+if PLOT_PERFORMANCE && !isempty(time_vec)
     using MakieControlPlots
-    p = plot(range(0.25,TIME,step=0.25), time_vec; ylabel="CPU time [%]", xlabel="Simulation time [s]")
+    p = plot(range(0.25, step=0.25, length=length(time_vec)), time_vec; ylabel="CPU time [%]", xlabel="Simulation time [s]")
     display(p)
     savefig("performance.png") # after display(p): savefig exports the figure last displayed
 end

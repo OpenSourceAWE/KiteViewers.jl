@@ -34,6 +34,7 @@ function simulate(integrator, steps)
     bring_viewer_to_front()
      # warmup
     for i in 1:steps
+        viewer.stop && break # set by the STOP button
         if i == 300
             set_depower_steering(kps4.kcu, 0.25, 0.1)
         elseif i == 303
@@ -49,6 +50,7 @@ function simulate(integrator, steps)
         if mod(i, TIME_LAPSE_RATIO) == 0 || i == steps
             update_system2(kps4) 
             wait_until(start_time_ns + 1e9*dt, always_sleep=true) 
+            yield() # wait_until does not sleep if the simulation is late
             start_time_ns = time_ns()
         end
     end
