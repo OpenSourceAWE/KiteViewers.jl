@@ -12,11 +12,51 @@ These notes go out as 0.8.0, not as a patch: the `BREAKING:` lines change what a
   document KiteGeometry ships for it.
 - BREAKING: the `Viewer3D` field `seg_topology` is now `definition`.
 - `init_segments` draws the canopy faces of a definition as a white surface.
-- `KiteGeometry` 0.3 is a dependency and is reexported beside `KiteUtils`. `Point` stays
-  GeometryBasics' one; KiteGeometry's is `KiteGeometry.Point`.
+- `KiteGeometry` 0.8.4 is a dependency and is reexported beside `KiteUtils`. `Point` stays
+  GeometryBasics' one; KiteGeometry's is `KiteGeometry.Point`. If KiteModels is loaded, too, `Point`
+  alone is ambiguous: write `KiteGeometry.Point` or `GeometryBasics.Point`.
 - Each axis of the coordinate system ends in one cone instead of a stack of cylinders, which
   needs `GeometryBasics` 0.5.8.
 - Every sphere the viewer draws has 242 faces instead of 1058.
+
+## KiteViewers v0.7.3 - 2026-12-29
+### Changed
+- The status text shows the heading and the course from -180° to 180° instead of from 0° to 360°. The heading of a
+  parked kite now moves around 0° and no longer jumps between 0° and 359°. The state itself is not changed.
+- The examples and tests need KiteModels 0.15 and KiteUtils 0.15, and the default manifests are updated. The package
+  itself still works with KiteUtils 0.13 to 0.15.
+- `examples/park_v3.jl` loads the attitude of its log in the KA frame. The new `data/README.md` says which angles of
+  this old log differ from the current convention.
+
+### Fixed
+- `examples/show_messages.jl` failed, because it created the `SysState` from a list of 35 values in a fixed order. It
+  now fills the fields by name, and reports the end of the simulation instead of stopping with an error.
+
+## KiteViewers v0.7.2 - 2026-12-28
+### Changed
+- KiteUtils 0.15 is allowed next to 0.13 and 0.14. The viewer shows the heading and the course of the state it is
+  given: with a state that follows the convention of KiteUtils 0.15 they are positive to the right, seen from the
+  ground station.
+
+## KiteViewers v0.7.1 - 2026-12-27
+### Added
+- experimental support for Julia 1.14 (compat bounds, `Manifest-v1.14.toml.default`, `bin/install`,
+  `bin/release` and a CI job that may fail without failing the workflow)
+- `bin/update_default_manifests` updates the packages under each supported Julia version, runs the
+  tests, and commits the new default manifests if they pass. It replaces
+  `examples/update_manifest.jl`, which did not work any more
+
+### Changed
+- KiteUtils 0.14 is allowed next to 0.13.
+- `bin/install` without parameters asks nothing and uses the active Julia version. The new option
+  `-i` lets you install or select a Julia version, also from juliaup channels like `1.14+opt` or
+  `release`, add the alias `jl`, install Revise, precompile the tests and the docs, and run the
+  tests. Changed manifests are backed up (`*.bak`), and steps that fail stop the script. The option
+  `--update` was removed; use `bin/update_default_manifests`
+
+### Removed
+- support for Julia 1.12 (compat bounds, default manifest, `bin/install` and `bin/release`); Julia
+  1.13 or newer is required
 
 ## KiteViewers v0.7.0 - 2026-10-11
 ### Added
@@ -153,6 +193,9 @@ These notes go out as 0.8.0, not as a patch: the `BREAKING:` lines change what a
 ### Changed
 - now v_wind_200m and v_wind_kite are displayed as default
 - update_system has now the optional parameter wind=[:v_wind_gnd, :v_wind_200m, :v_wind_kite]
+- the orientation of the one point kite is now converted by default
+- rename `reelout.jl` to `reelout_4p.jl`
+- improve installation instructions
 ### Added
 - add function `install_examples()`
 - add example `reelout_1p.jl`
@@ -194,13 +237,6 @@ These notes go out as 0.8.0, not as a patch: the `BREAKING:` lines change what a
 ### Changed
 - upgrade to GLMakie 0.10
 - improve example reelout.jl
-
-## Unreleased
-### Changed
-- the orientation of the one point kite is now converted by default
-- add example `reelout_1p.jl`
-- rename `reelout.jl` to `reelout_4p.jl`
-- improve installation instructions
 
 ## KiteViewers v0.4.13 - 2024-07-08
 ### Changed

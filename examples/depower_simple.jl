@@ -84,7 +84,7 @@ function simulate(integrator, steps)
 end
 
 function play()
-    integrator = KiteModels.init!(kps4; delta=0, stiffness_factor=0.5, prn=STATISTIC)
+    integrator = KiteModels.init!(kps4; prn=STATISTIC)
     simulate(integrator, STEPS)
     GC.enable(true)
 end

@@ -1,0 +1,140 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Uwe Fechner
+# SPDX-License-Identifier: MIT
+
+set -eu
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+
+usage() {
+    cat <<'USAGE'
+Usage: bin/update_default_manifests [-y] [-h|--help]
+
+Update every package to its latest version, separately for each Julia version
+that has a tracked Manifest-v<version>.toml.default, check that all dependencies
+are released versions (no [sources] entries with a path or a git branch), and run
+the tests under each of them. Only if all checks and tests pass are the updated
+manifests copied to the tracked defaults and committed; if any of them fails, the
+script terminates and leaves the defaults alone. Every one of those Julia versions
+has to be on the machine, as juliaup channel <version> or <version>+opt. The tests
+open viewer windows, so a display is needed. The system images
+bin/kps-image-<version>*.so are deleted, because they were built with the old package
+versions.
+
+Only the General registry is updated; other installed registries are left alone.
+
+  -y          do not ask before updating, testing and committing
+  -h, --help  show this message
+USAGE
+}
+
+assume_yes=false
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -y) assume_yes=true ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "update_default_manifests: unknown option $1" >&2; usage >&2; exit 1 ;;
+    esac
+    shift
+done
+
+versions=()
+for default in Manifest-v*.toml.default; do
+    [ -f "$default" ] || continue
+    version=${default#Manifest-v}
+    versions+=("${version%.toml.default}")
+done
+if [ ${#versions[@]} -eq 0 ]; then
+    echo "update_default_manifests: no Manifest-v<version>.toml.default here." >&2
+    exit 1
+fi
+
+# The channel of each version: <version>, or else <version>+opt
+channels=()
+missing=()
+for version in "${versions[@]}"; do
+    found=""
+    for channel in "$version" "$version+opt"; do
+        on_machine=$(julia "+$channel" --startup-file=no \
+            -e 'print(VERSION.major, ".", VERSION.minor)' 2>/dev/null) || on_machine=""
+        if [ "$on_machine" = "$version" ]; then
+            found=$channel
+            break
+        fi
+    done
+    if [ -n "$found" ]; then channels+=("$found"); else missing+=("$version"); fi
+done
+if [ ${#missing[@]} -gt 0 ]; then
+    echo "update_default_manifests: no Julia ${missing[*]} on this machine;" \
+         "juliaup add what is missing." >&2
+    exit 1
+fi
+
+if ! $assume_yes; then
+    read -r -p "Update every package, test and commit the defaults of ${versions[*]}? [y/N] " \
+        reply
+    case "$reply" in
+        [yY]*) ;;
+        *) echo "update_default_manifests: nothing updated."; exit 1 ;;
+    esac
+fi
+
+export JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
+
+for i in "${!versions[@]}"; do
+    version=${versions[$i]}
+    channel=${channels[$i]}
+    manifest="Manifest-v$version.toml"
+    # Pkg resolves into Manifest.toml unless the versioned name is already a file
+    : > "$manifest"
+    rm -f "bin/kps-image-$version.so" "bin/kps-image-$version"-*.so
+    echo "update_default_manifests: updating and testing under Julia $channel"
+    # load Pkg before activating the project: with the empty manifest, Julia 1.12 fails
+    # with a KeyError in the precompilation if Pkg is loaded via the project
+    # update only the General registry: other installed registries (e.g. private ones)
+    # may not be reachable and are not needed
+    julia "+$channel" --startup-file=no -e 'using Pkg; Pkg.activate(".");
+        Pkg.Registry.update("General"); Pkg.update(; update_registry=false)'
+
+    # Check that all dependencies are released versions (no git branches or local paths)
+    # shellcheck disable=SC2016  # the $ belong to Julia
+    julia "+$channel" --startup-file=no -e '
+using TOML
+manifest_file = ARGS[1]
+manifest = TOML.parsefile(manifest_file)
+unreleased = String[]
+for (name, entries) in manifest["deps"], entry in entries
+    name == "KiteViewers" && continue   # the package of this repository
+    if haskey(entry, "repo-url")
+        push!(unreleased, "$name (repo-url = $(entry["repo-url"]), repo-rev = $(get(entry, "repo-rev", "")))")
+    elseif haskey(entry, "path")
+        push!(unreleased, "$name (path = $(entry["path"]))")
+    end
+end
+if !isempty(unreleased)
+    println(stderr, "update_default_manifests: these dependencies in $manifest_file are not released versions:")
+    foreach(p -> println(stderr, "  - ", p), sort(unreleased))
+    println(stderr, "Remove the corresponding [sources] entries from the Project.toml files and try again.")
+    exit(1)
+end
+' "$manifest"
+
+    if ! julia "+$channel" --startup-file=no --project -e 'using Pkg;
+            Pkg.UPDATED_REGISTRY_THIS_SESSION[] = true; Pkg.test()'; then
+        echo "update_default_manifests: tests failed under Julia $channel;" \
+             "the defaults are unchanged." >&2
+        exit 1
+    fi
+done
+
+defaults=()
+for version in "${versions[@]}"; do
+    cp "Manifest-v$version.toml" "Manifest-v$version.toml.default"
+    defaults+=("Manifest-v$version.toml.default")
+done
+
+if git diff --quiet -- "${defaults[@]}"; then
+    echo "update_default_manifests: the defaults are already up to date."
+    exit 0
+fi
+git commit -m "update the default manifests" -- "${defaults[@]}"
