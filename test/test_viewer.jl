@@ -172,7 +172,7 @@ const VIEWER_DATA = joinpath(dirname(@__DIR__), "data")
     @test length(viewer_menus.positions[]) == size(segments, 1) - n_wing
     @test length(viewer_menus.wing_positions[]) == n_wing
 
-    state = load_log("tmp_parking"; path=VIEWER_DATA, frame=KS).syslog[1]
+    state = load_log("tmp_parking"; path=VIEWER_DATA, frame=KA).syslog[1]
     scale = 0.08
     tether_points = unique(segments[segments[:, 3] .== Int(TETHER), 1:2])
     unscaled(i) = Point3f(state.X[i], state.Y[i], state.Z[i]) * scale

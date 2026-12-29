@@ -9,7 +9,9 @@ using Timers: wait_until
 TIME_LAPSE_RATIO = 1 # 1 = real time; N = N times faster, drawing every N-th log row
 
 segments = load_segments(joinpath(get_data_path(), "v3_segments.csv"))
-log = load_log("tmp_parking")
+# This old log does not say that its attitude is given in the KA frame. Its azimuth has the opposite
+# sign of today, and its course is shifted by 180°; see data/README.md.
+log = load_log("tmp_parking"; frame=KA)
 dt::Float64 = log.syslog[2].time - log.syslog[1].time
 
 viewer::Viewer3D = Viewer3D(false)
